@@ -4281,6 +4281,20 @@ const PLAIN_IDLE: Texture2D = preload("res://art/hero/plain/idle.png")
 const SCHOOL_ACT: Texture2D = preload("res://art/hero/school/act.png")
 const SCHOOL_MOVE: Texture2D = preload("res://art/hero/school/move.png")
 const SHEET_ACT: Texture2D = preload("res://art/hero/sheet/act.png")
+const PREVIEW_PLAIN: Texture2D = preload("res://art/hero/preview/plain.png")
+const PREVIEW_SCHOOL: Texture2D = preload("res://art/hero/preview/school.png")
+const PREVIEW_SHEET: Texture2D = preload("res://art/hero/preview/sheet.png")
+const PREVIEW_NIGHT: Texture2D = preload("res://art/hero/preview/night.png")
+
+
+# Front-facing hero preview. Four poses: look at the weapon, lower it,
+# look away, look back. Hand x, hand y, then the weapon axis.
+static var PREVIEW_GRIP := PackedFloat32Array([
+	225.9, 170.5, 0.0, -1.0, 190.5, 221.1, 0.0, 1.0, 190.9, 221.8, 0.0, 1.0, 191.4, 221.7, 0.0, 1.0,
+	206.9, 199.2, 0.0, -1.0, 178.8, 249.4, 0.0, 1.0, 181.2, 266.5, 0.0, 1.0, 180.2, 255.7, 0.0, 1.0,
+	235.1, 199.1, 0.0, -1.0, 213.3, 221.6, 0.0, 1.0, 192.6, 222.3, 0.0, 1.0, 204.9, 221.5, 0.0, 1.0,
+	195.8, 177.2, 0.0, -1.0, 187.6, 207.4, 0.0, 1.0, 190.0, 230.0, 0.0, 1.0, 190.0, 230.0, 0.0, 1.0,
+])
 
 
 # One grip per night-coat cell: hand x, hand y, and the weapon axis.
@@ -4435,6 +4449,57 @@ static func plain_idle_grip() -> Dictionary:
 		"dir": Vector2(0.2481, 0.9687),
 		"reach": 0.0,
 	}
+
+
+static func preview_tex(cloth: String) -> Texture2D:
+	if cloth == "night":
+		return PREVIEW_NIGHT
+	if cloth == "school":
+		return PREVIEW_SCHOOL
+	if cloth == "sheet":
+		return PREVIEW_SHEET
+	return PREVIEW_PLAIN
+
+
+static func preview_cloth(dress: String, sheet_on: bool) -> String:
+	if dress == "night":
+		return "night"
+	if dress == "school":
+		return "school"
+	if sheet_on or _fancy_dress(dress):
+		return "sheet"
+	return "plain"
+
+
+static func preview_grip(cloth: String, col: int) -> Dictionary:
+	var which := 0
+	if cloth == "school":
+		which = 1
+	elif cloth == "sheet":
+		which = 2
+	elif cloth == "night":
+		which = 3
+	var i := (which * 4 + clampi(col, 0, 3)) * 4
+	return {
+		"at": Vector2(PREVIEW_GRIP[i], PREVIEW_GRIP[i + 1]),
+		"dir": Vector2(PREVIEW_GRIP[i + 2], PREVIEW_GRIP[i + 3]),
+		"reach": 0.0,
+	}
+
+
+static func paint_hero_preview(ci: CanvasItem, dress: String, sheet_on: bool, held: Array, clock: float) -> void:
+	var cloth := preview_cloth(dress, sheet_on)
+	var col := posmod(int(floor(clock / 0.9)), 4)
+	var item: Dictionary = {}
+	for entry in held:
+		if not (entry is Dictionary):
+			continue
+		var worn: Dictionary = entry
+		if str(worn.get("seat", "hand")) != "hand":
+			continue
+		item = worn
+		break
+	_paint_sheet_cell(ci, preview_tex(cloth), Vector2i(col, 0), preview_grip(cloth, col), item)
 
 
 static func _paint_sheet_cell(ci: CanvasItem, tex: Texture2D, cell: Vector2i, grip: Dictionary, item: Dictionary) -> void:

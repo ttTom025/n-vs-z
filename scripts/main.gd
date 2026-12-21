@@ -6568,7 +6568,8 @@ func _hero_preview() -> Control:
 	elif bool(sheet_worn.get("hero", false)):
 		stage.sheet = true
 	stage.held = _held_weapons()
-	stage.motion = stage.dress == "" and not stage.sheet
+	stage.front = true
+	stage.motion = true
 	return _preview_well(stage, 220, 160)
 
 
@@ -7931,6 +7932,7 @@ class CharacterStage:
 	var dress: String = ""
 	var held: Array = []
 	var motion: bool = false
+	var front: bool = false
 	var cheer: float = 0.0
 	var clock: float = 0.0
 
@@ -7965,6 +7967,10 @@ class CharacterStage:
 			head_y = -64.0
 			foot_y = 26.0
 			span_x = 96.0
+		if kind == "hero" and front:
+			head_y = -118.0
+			foot_y = 24.0
+			span_x = 108.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 16.0) / span_y)
 		zoom = clampf(zoom, 0.35, 4.2)
@@ -7977,6 +7983,10 @@ class CharacterStage:
 			origin_y = size.y - 4.0 - foot_y * zoom
 		var origin := Vector2(size.x * 0.5, origin_y)
 		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
+		if kind == "hero" and front:
+			Painter.paint_hero_preview(self, dress, sheet, held, clock)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			return
 		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
 		if not held.is_empty():
 			look["held"] = held
