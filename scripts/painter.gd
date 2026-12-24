@@ -1733,8 +1733,9 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	# These five keep the latest painted sheets even when a recolor is worn.
 	# A school coat or a night coat still replaces the picture.
 	var painted_person: bool = beast == "berserker" or beast == "horse" or beast == "suicide" or beast == "heal" or beast == "level"
-	# The sword ninja's new skin is a painted motion sheet: walk on the top row, slash on the bottom.
-	if beast == "sword" and bool(look.get("sheet", false)) and str(look.get("dress", "")) == "":
+	# The sword ninja's painted motion sheet is the skin: walk on the top row, slash on the bottom.
+	# A school coat or a night coat still replaces the picture.
+	if beast == "sword" and str(look.get("dress", "")) == "":
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
 		_paint_people(ci, "sword", pose)
@@ -1892,9 +1893,10 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 		_show_held(ci, look, rear, front, tip)
 		_tilt = 0.0
 		return
-	if paint == "sword" and worn == "" and not bool(look.get("sheet", false)):
+	if paint == "sword" and worn == "":
 		_tilt = 0.0
-		_paint_ronin_art(ci, _sword_slot(pose, phase, beat, clock))
+		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
+		_paint_people(ci, "sword", pose)
 		_tilt = 0.0
 		return
 	if paint == "hero" and bool(look.get("sheet", false)):
