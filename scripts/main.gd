@@ -680,7 +680,10 @@ func _show_start() -> void:
 func _enter_from_start() -> void:
 	if _account_pending():
 		return
-	load_fight(Callable(self, "_show_menu"), [{"ids": ["sword"], "pack": {}, "session": true}], "ready")
+	var ready_ids: Array = []
+	for entry in Catalog.player_roster():
+		ready_ids.append(str(entry["id"]))
+	load_fight(Callable(self, "_show_menu"), [{"ids": ready_ids, "pack": {}, "session": true}], "ready")
 
 
 func _show_menu() -> void:
@@ -2824,7 +2827,7 @@ func _start_battle(chosen: Array, mode: String = "", level_index: int = 0) -> vo
 func _launch_battle(mode: String) -> void:
 	if mode == "" and not _harness():
 		var squads: Array = [{"ids": loadout.duplicate(), "pack": {}, "session": true}]
-		load_fight(Callable(self, "_open_battle").bind(mode), squads)
+		load_fight(Callable(self, "_open_battle").bind(mode), squads, "battle", chosen_level)
 		return
 	_open_battle(mode)
 
@@ -2832,7 +2835,7 @@ func _launch_battle(mode: String) -> void:
 # Show the loading page, prepare this fight, then open it.
 # squads entries are { "ids": soldier ids, "pack": worn sheets, "session": use skins already worn }.
 # Level start, rematch, the next level's fight, and 1 vs 1 all call this. A later mode can too.
-func load_fight(then: Callable, squads: Array, poster: String = "battle") -> void:
+func load_fight(then: Callable, squads: Array, poster: String = "battle", level_index: int = 0) -> void:
 	_clear_screens()
 	_drop_battle()
 	screen = "loading"
@@ -2840,7 +2843,7 @@ func load_fight(then: Callable, squads: Array, poster: String = "battle") -> voi
 	gate.name = "FightGate"
 	gate.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(gate)
-	gate.open(squads, then, poster)
+	gate.open(squads, then, poster, level_index)
 
 
 func _open_battle(mode: String) -> void:

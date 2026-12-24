@@ -11,6 +11,8 @@ const SlashVfx = preload("res://scripts/slash_vfx.gd")
 const IceVfx = preload("res://scripts/ice_vfx.gd")
 const EnhanceFire = preload("res://scripts/enhance_fire.gd")
 const Stamp = preload("res://scripts/stamp_bake.gd")
+const FirePuff = preload("res://scripts/fire_puff.gd")
+const ArmoryScript = preload("res://scripts/armory.gd")
 
 static var settled: bool = false
 
@@ -52,7 +54,16 @@ func _arm() -> void:
 		"say_ex", "say_ls", "say_fz", "say_en",
 		"fx_ex", "fx_ls", "fx_fz", "fx_en",
 		"fz_wind", "fz_lock",
+		"hit", "hit_blade", "hit_bow", "hit_blunt", "hit_pierce", "hit_magic", "hit_claw",
+		"zap", "wind", "buff", "win", "lose", "blink", "heal", "explode",
+		"say_victory", "say_defeat",
+		"say_iv_magic", "say_iv_dispel", "say_iv_rally", "say_iv_guard", "say_iv_up", "say_iv_stop",
+		"call_hero", "call_blade", "call_bow", "call_spear", "call_heavy", "call_dead",
+		"call_magic", "call_oni", "call_bomb", "call_horse", "call_shield", "call_dagger",
 	])
+	for skill_id in ArmoryScript.SKILLS.keys():
+		ids.append("say_" + str(skill_id))
+		ids.append("fx_" + str(skill_id))
 	Sfx.preload_ids(ids)
 	Stamp.ensure()
 	Stamp.glow_material()
@@ -84,6 +95,24 @@ func _arm() -> void:
 	SlashVfx.hidden_draw(root)
 	IceVfx.hidden_draw(root)
 	EnhanceFire.hidden_draw(root)
+	_warm_fire(root)
+
+
+func _warm_fire(root: Node) -> void:
+	if root == null:
+		return
+	var flame: GPUParticles2D = FirePuff.flame(4, 0.25, 6.0)
+	flame.position = Vector2(64.0, 72.0)
+	root.add_child(flame)
+	var sparks: GPUParticles2D = FirePuff.sparks(4)
+	sparks.position = Vector2(88.0, 72.0)
+	root.add_child(sparks)
+	var embers: GPUParticles2D = FirePuff.embers(3)
+	embers.position = Vector2(40.0, 88.0)
+	root.add_child(embers)
+	var smoke: GPUParticles2D = FirePuff.smoke(3)
+	smoke.position = Vector2(96.0, 96.0)
+	root.add_child(smoke)
 
 
 func _blit_tex(parent: Node, tex: Texture2D, at: Vector2) -> void:

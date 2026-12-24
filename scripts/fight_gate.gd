@@ -9,6 +9,10 @@ const Painter = preload("res://scripts/painter.gd")
 const FrameBake = preload("res://scripts/frame_bake.gd")
 const Stamp = preload("res://scripts/stamp_bake.gd")
 const SkillWarmScript = preload("res://scripts/skill_warm.gd")
+const BattleScript = preload("res://scripts/battle.gd")
+const Levels = preload("res://scripts/levels.gd")
+const Story = preload("res://scripts/story.gd")
+const SceneryScript = preload("res://scripts/scenery.gd")
 
 const BAR_W := 460.0
 const BAR_H := 16.0
@@ -27,7 +31,11 @@ var warm_mark: int = 0
 var warmer: Node = null
 var sheet_key: String = ""
 var sheet_frames: int = 0
+var sheet_bits: int = 0
 var ring_frames: int = 0
+var pictures: Array = []
+var picture_at: int = 0
+var fight_level: int = 0
 var fill: ColorRect = null
 var count_label: Label = null
 var title_label: Label = null
@@ -40,8 +48,9 @@ var loading_word: String = "Loading"
 var march_kind: String = "battle"
 
 
-func open(squads: Array, next: Callable, poster: String = "battle") -> void:
+func open(squads: Array, next: Callable, poster: String = "battle", level_index: int = 0) -> void:
 	march_kind = poster if poster == "ready" else "battle"
+	fight_level = level_index
 	then = next
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -79,6 +88,9 @@ func _process(delta: float) -> void:
 		return
 	if phase == "ring":
 		_poll_ring()
+		return
+	if phase == "pictures":
+		_poll_pictures()
 		return
 	if job_at >= jobs.size():
 		if not hold_full:
@@ -159,10 +171,24 @@ func _queue(squads: Array) -> void:
 	jobs.append("stamps")
 	jobs.append("warm")
 	jobs.append("ring")
+	jobs.append("pictures")
 	var looks: Array = _looks_for(squads)
+	if fight_level >= 1:
+		_add_campaign_foes(looks)
 	for item in looks:
-		jobs.append(item)
+		var look: Dictionary = item
+		var raw_look: Variant = look.get("look", {})
+		var painted: Dictionary = raw_look if raw_look is Dictionary else {}
+		var poses: Array = _pose_bits(painted)
+		for raw_bits in poses:
+			var bits := int(raw_bits)
+			var posed: Dictionary = look.duplicate()
+			posed["bits"] = bits
+			posed["key"] = FrameBake.make_key(painted, bits)
+			jobs.append(posed)
 	var calls: PackedStringArray = _calls_for(squads)
+	if fight_level >= 1:
+		_add_campaign_calls(calls)
 	var call_i := 0
 	while call_i < calls.size():
 		jobs.append("wav:" + calls[call_i])
@@ -196,6 +222,11 @@ func _begin_job() -> void:
 			ring_frames = 0
 			FrameBake.warm_ring(self)
 			return
+		if job_name == "pictures":
+			phase = "pictures"
+			pictures = _picture_list()
+			picture_at = 0
+			return
 		if job_name.begins_with("wav:"):
 			var wav_id := job_name.substr(4)
 			Sfx.preload_ids(PackedStringArray([wav_id]))
@@ -213,6 +244,7 @@ func _begin_job() -> void:
 func _begin_sheet(row: Dictionary) -> void:
 	sheet_key = str(row.get("key", ""))
 	sheet_frames = 0
+	sheet_bits = int(row.get("bits", 0))
 	var look: Dictionary = {}
 	var look_raw: Variant = row.get("look", {})
 	if look_raw is Dictionary:
@@ -222,7 +254,7 @@ func _begin_sheet(row: Dictionary) -> void:
 		_paint()
 		return
 	phase = "sheet"
-	FrameBake.request(self, sheet_key, look, 0)
+	FrameBake.request(self, sheet_key, look, sheet_bits)
 
 
 func _poll_warm() -> void:
@@ -259,6 +291,129 @@ func _poll_sheet() -> void:
 	sheet_frames = 0
 	units_done += 1
 	_paint()
+
+
+func _poll_pictures() -> void:
+	var stepped := 0
+	while picture_at < pictures.size() and stepped < 2:
+		var tex: Texture2D = pictures[picture_at] as Texture2D
+		picture_at += 1
+		stepped += 1
+		if tex != null:
+			tex.get_image()
+	if picture_at < pictures.size():
+		return
+	phase = "work"
+	pictures.clear()
+	picture_at = 0
+	units_done += 1
+	_paint()
+
+
+func _picture_list() -> Array:
+	var out: Array = []
+	_add_picture(out, Painter.PLAIN_IDLE)
+	_add_picture(out, Painter.PLAIN_ACT)
+	_add_picture(out, Painter.SCHOOL_ACT)
+	_add_picture(out, Painter.SCHOOL_MOVE)
+	_add_picture(out, Painter.SHEET_ACT)
+	_add_picture(out, Painter.NIGHT_COAT)
+	_add_picture(out, Painter.NIGHT_COAT_BARE)
+	_add_picture(out, Painter.PREVIEW_PLAIN)
+	_add_picture(out, Painter.PREVIEW_SCHOOL)
+	_add_picture(out, Painter.PREVIEW_SHEET)
+	_add_picture(out, Painter.PREVIEW_NIGHT)
+	var cloths: PackedStringArray = PackedStringArray(["plain", "school", "sheet", "night"])
+	var cloth_i := 0
+	while cloth_i < cloths.size():
+		var cloth := str(cloths[cloth_i])
+		var frame_i := 0
+		while frame_i < 20:
+			_add_picture(out, Painter.hero_cloth_frame(cloth, frame_i, true))
+			_add_picture(out, Painter.hero_cloth_frame(cloth, frame_i, false))
+			frame_i += 1
+		cloth_i += 1
+	for band in SceneryScript.FIELD_ART:
+		_add_picture(out, band as Texture2D)
+	return out
+
+
+func _add_picture(out: Array, tex: Texture2D) -> void:
+	if tex == null or out.has(tex):
+		return
+	out.append(tex)
+
+
+func _pose_bits(look: Dictionary) -> Array:
+	var paint := str(look.get("paint", ""))
+	var bits: Array = [0]
+	if paint == "howler":
+		bits.append(1)
+	elif paint == "crow" or paint == "cow":
+		bits.append(2)
+	elif paint == "javelin":
+		bits.append(8)
+		bits.append(16)
+		bits.append(24)
+	elif paint == "buck":
+		bits.append(64)
+	elif paint == "glut":
+		bits.append(32)
+	elif paint == "herald":
+		bits.append(128)
+	return bits
+
+
+func _add_campaign_foes(looks: Array) -> void:
+	var rules: Dictionary = Levels.level(fight_level)
+	var faction := str(rules.get("faction", ""))
+	var ids: Array = BattleScript.enemy_ids(fight_level, rules, 0.0)
+	var seen_ids: Dictionary = {}
+	for raw_id in ids:
+		seen_ids[str(raw_id)] = true
+	if seen_ids.has("brood"):
+		ids.append("ling")
+	if seen_ids.has("herald"):
+		ids.append("walker")
+	if bool(rules.get("boss", false)):
+		ids.append("boss")
+	var seen: Dictionary = {}
+	for item in looks:
+		if item is Dictionary:
+			seen[str(item.get("key", ""))] = true
+	for raw_id in ids:
+		var kind := str(raw_id)
+		if kind == "":
+			continue
+		_push_look(looks, seen, _foe_look(kind, faction, false))
+	var lesson := Story.lesson_id(fight_level)
+	if lesson != "":
+		_push_look(looks, seen, _foe_look(lesson, faction, true))
+
+
+func _foe_look(kind: String, faction: String, trial: bool) -> Dictionary:
+	var look: Dictionary = Painter.look(kind)
+	if trial or faction == "monster":
+		return Painter.as_monster(look)
+	if faction == "human":
+		return Painter.as_human(look)
+	return look
+
+
+func _add_campaign_calls(calls: PackedStringArray) -> void:
+	var seen: Dictionary = {}
+	for wav_id in calls:
+		seen[str(wav_id)] = true
+	var rules: Dictionary = Levels.level(fight_level)
+	var ids: Array = BattleScript.enemy_ids(fight_level, rules, 0.0)
+	ids.append("ling")
+	ids.append("walker")
+	ids.append("boss")
+	var lesson := Story.lesson_id(fight_level)
+	if lesson != "":
+		ids.append(lesson)
+	for raw_id in ids:
+		_add_call(calls, seen, str(raw_id))
 
 
 func _ring_alive() -> bool:
