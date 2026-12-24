@@ -400,7 +400,7 @@ const BOOT := """
     once(6);
   };
   function planTextOk(text) {
-    if (!text || text.length > 927) return false;
+    if (!text || text.length > 1400) return false;
     return /^[A-Za-z0-9,;|~]+$/.test(text);
   }
   window.nvAcctPushInvasion = function(plan) {

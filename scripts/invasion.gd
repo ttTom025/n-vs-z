@@ -4,12 +4,12 @@ extends RefCounted
 # The plan is stored in its own progress keys. A signed-in Save also uploads
 # invasions/{uid} as one plan string. Search reads another account's plan.
 
-const PLAN_CAP := 927
+const PLAN_CAP := 1400
 
 const Catalog = preload("res://scripts/unit_catalog.gd")
 const Story = preload("res://scripts/story.gd")
 
-const BUDGETS: Array[int] = [60, 80, 100, 100, 100]
+const BUDGETS: Array[int] = [60, 80, 100, 150, 250]
 const WAVE_AT: Array[float] = [10.0, 25.0, 40.0, 55.0, 70.0]
 const GEM_STEP := 3000
 const SKILL_STEP := 2000
@@ -368,7 +368,7 @@ static func fallback_plan() -> Dictionary:
 static func probe_plan() -> Dictionary:
 	var plan := empty_plan()
 	var waves: Array = plan["waves"]
-	var counts: Array[int] = [12, 16, 20, 20, 20]
+	var counts: Array[int] = [12, 16, 20, 30, 50]
 	var wave_i := 0
 	while wave_i < 5:
 		var wave: Array = waves[wave_i]
