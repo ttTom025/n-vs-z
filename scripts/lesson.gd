@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-# The first-lesson card. Other buttons go dark. The one to press stays lit.
+# A short lesson banner. The fight stays visible under it.
 
 signal skip_pressed
 signal ack_pressed
@@ -9,7 +9,6 @@ const UiSkin = preload("res://scripts/ui_skin.gd")
 
 var root: Control
 var card: PanelContainer
-var title: Label
 var body: Label
 var ack: Button
 var skip: Button
@@ -30,7 +29,7 @@ func _ready() -> void:
 	var i := 0
 	while i < 4:
 		var panel := ColorRect.new()
-		panel.color = Color(0.05, 0.03, 0.02, 0.72)
+		panel.color = Color(0.05, 0.03, 0.02, 0.38)
 		panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		panel.visible = false
 		root.add_child(panel)
@@ -39,48 +38,48 @@ func _ready() -> void:
 	card = PanelContainer.new()
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.add_theme_stylebox_override("panel", UiSkin.card())
-	card.position = Vector2(24, 76)
-	card.size = Vector2(460, 280)
 	root.add_child(card)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(box)
-	title = UiSkin.label("Lesson", 22, Color("7a4a16"))
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(title)
-	body = UiSkin.label("", 16, Color("3a2a22"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(row)
+	body = UiSkin.label("", 15, Color("3a2a22"))
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(412, 0)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(body)
-	ack = Button.new()
-	ack.focus_mode = Control.FOCUS_NONE
-	UiSkin.apply(ack, Color("c44536"), 18, Color("fff8ea"))
-	ack.pressed.connect(func() -> void: ack_pressed.emit())
-	box.add_child(ack)
+	row.add_child(body)
 	skip = Button.new()
 	skip.focus_mode = Control.FOCUS_NONE
 	skip.text = Tr.t("Skip lesson")
-	UiSkin.apply(skip, Color("f3e6c8"), 14, Color("6b5344"))
+	skip.custom_minimum_size = Vector2(108, 32)
+	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiSkin.apply(skip, Color("f3e6c8"), 13, Color("6b5344"))
 	skip.pressed.connect(func() -> void: skip_pressed.emit())
-	box.add_child(skip)
+	row.add_child(skip)
+	ack = Button.new()
+	ack.focus_mode = Control.FOCUS_NONE
+	ack.custom_minimum_size = Vector2(0, 34)
+	UiSkin.apply(ack, Color("c44536"), 16, Color("fff8ea"))
+	ack.pressed.connect(func() -> void: ack_pressed.emit())
+	box.add_child(ack)
 	visible = false
 
 
 func _process(_delta: float) -> void:
 	if not visible:
 		return
+	_place()
 	_layout_block()
 	if root != null:
 		root.queue_redraw()
 
 
 func show_lesson(text: String, ack_label: String, target: Rect2, use_hole: bool, block_others: bool = false) -> void:
-	var heading := Tr.t("Lesson")
-	if title.text != heading:
-		title.text = heading
 	var shown := Tr.t(text)
 	if body.text != shown:
 		body.text = shown
@@ -108,15 +107,19 @@ func hide_lesson() -> void:
 
 func _place() -> void:
 	var view := get_viewport().get_visible_rect().size
-	var wide := minf(460.0, maxf(280.0, view.x - 48.0))
-	var tall := 300.0 if view.y >= 640.0 else 240.0
+	var wide := minf(520.0, maxf(280.0, view.x - 24.0))
+	body.custom_minimum_size = Vector2(maxf(120.0, wide - 168.0), 0)
+	card.custom_minimum_size = Vector2(wide, 0)
+	card.reset_size()
+	var tall := card.get_combined_minimum_size().y
+	if tall < 48.0:
+		tall = 48.0
 	card.size = Vector2(wide, tall)
-	card.custom_minimum_size = card.size
-	var at := Vector2(24, 76)
-	if hole and Rect2(at, card.size).intersects(aim.grow(10.0)):
-		at = Vector2(24, maxf(16.0, view.y - card.size.y - 20.0))
-	if hole and Rect2(at, card.size).intersects(aim.grow(10.0)):
-		at = Vector2(maxf(16.0, (view.x - card.size.x) * 0.5), 16.0)
+	var at := Vector2((view.x - wide) * 0.5, 58.0)
+	if hole and Rect2(at, card.size).intersects(aim.grow(8.0)):
+		at.y = maxf(8.0, view.y - tall - 92.0)
+	if hole and Rect2(at, card.size).intersects(aim.grow(8.0)):
+		at.y = 8.0
 	card.position = at
 
 
@@ -132,9 +135,8 @@ func _layout_block() -> void:
 		_hide_block()
 		return
 	var view := root.get_viewport_rect().size
-	var spot := Rect2(root.make_canvas_position_local(aim.position), aim.size).grow(8.0)
-	var pulse := 0.62 + 0.16 * absf(sin(Time.get_ticks_msec() / 220.0))
-	var dim := Color(0.05, 0.03, 0.02, pulse)
+	var spot := Rect2(root.make_canvas_position_local(aim.position), aim.size).grow(6.0)
+	var dim := Color(0.05, 0.03, 0.02, 0.34)
 	var rects: Array = [
 		Rect2(0, 0, view.x, maxf(0.0, spot.position.y)),
 		Rect2(0, spot.end.y, view.x, maxf(0.0, view.y - spot.end.y)),
@@ -154,22 +156,10 @@ func _layout_block() -> void:
 
 func _paint_on(shade: Control) -> void:
 	if not hole:
-		if not block:
-			return
-	var view := shade.get_viewport_rect().size
-	if not hole:
-		shade.draw_rect(Rect2(Vector2.ZERO, view), Color(0.05, 0.03, 0.02, 0.62))
 		return
-	var spot := Rect2(shade.make_canvas_position_local(aim.position), aim.size).grow(8.0)
-	if not block:
-		var dim := Color(0.05, 0.03, 0.02, 0.62)
-		shade.draw_rect(Rect2(0, 0, view.x, maxf(0.0, spot.position.y)), dim)
-		shade.draw_rect(Rect2(0, spot.end.y, view.x, maxf(0.0, view.y - spot.end.y)), dim)
-		shade.draw_rect(Rect2(0, spot.position.y, maxf(0.0, spot.position.x), spot.size.y), dim)
-		shade.draw_rect(Rect2(spot.end.x, spot.position.y, maxf(0.0, view.x - spot.end.x), spot.size.y), dim)
+	var spot := Rect2(shade.make_canvas_position_local(aim.position), aim.size).grow(6.0)
 	var glow := 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() / 180.0))
-	var width := 3.0 + 3.0 * glow
-	shade.draw_rect(spot.grow(2.0), Color(1.0, 0.86, 0.35, glow), false, width)
+	shade.draw_rect(spot, Color(1.0, 0.86, 0.35, glow), false, 3.0)
 
 
 class Shade extends Control:

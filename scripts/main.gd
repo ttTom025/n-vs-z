@@ -4354,7 +4354,7 @@ func _lesson_tick() -> void:
 			mark = "slash"
 			text = "Slash. Press the sword button at the bottom right, or the J key."
 		elif lesson == "roads":
-			text = "Move with WASD, or press the field and drag. Change roads, hold your gate, and break the right one. Nine archers come out after it breaks."
+			text = "Move with WASD or drag the field. Hold your gate, then break the right one."
 			ack = "I have it"
 		elif lesson == "super":
 			if fight != null and bool(fight.get("super_armed")):
@@ -4418,7 +4418,7 @@ func _lesson_tick() -> void:
 		if ctrl != null:
 			target = ctrl.get_global_rect()
 			use_hole = true
-	var block := use_hole and lesson != "roads"
+	var block := use_hole and screen != "battle"
 	lesson_card.call("show_lesson", text, ack, target, use_hole, block)
 
 
