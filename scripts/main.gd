@@ -65,6 +65,11 @@ var duel_celebrated: bool = false
 var duel_celebrate: bool = false
 var lesson: String = ""
 var lesson_card: Node = null
+var lesson_super: bool = false
+var lesson_skill: bool = false
+var starter: bool = false
+var starter_dirty: bool = false
+const STARTER_DIAMONDS := 2000
 var story_version: int = Story.VERSION
 var story_seen: Dictionary = {}
 var saved_lang: String = "en"
@@ -853,7 +858,10 @@ func _grouped_pair(left_text: String, left_color: Color, left_call: Callable, ri
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_home_button(left_text, left_color, left_call))
+	var left := _home_button(left_text, left_color, left_call)
+	if left_text == "Upgrade":
+		left.set_meta("lesson", "upgrade")
+	row.add_child(left)
 	var right := _home_button(right_text, right_color, right_call)
 	if right_text == "Lucky draw":
 		right.set_meta("lesson", "draw")
@@ -3601,6 +3609,8 @@ func _upgrade_row(id: String) -> HBoxContainer:
 	var button := _menu_button("Rank up", Color("f6c445"), _buy_rank.bind(id), 168, 16)
 	button.name = "RankPay"
 	button.custom_minimum_size = Vector2(168, 48)
+	if id == "hero":
+		button.set_meta("lesson", "rank")
 	row.add_child(button)
 	_paint_upgrade_row(row)
 	return row
@@ -3679,6 +3689,8 @@ func _buy_rank(id: String) -> void:
 		return
 	coins -= cost
 	upgrades[id] = rank + 1
+	if lesson == "rank" and id == "hero":
+		lesson = "draw"
 	_save_progress()
 	_keep_upgrade_place()
 
@@ -3965,6 +3977,10 @@ func _load_progress() -> void:
 	diamond_paid = 1
 	code_paid = false
 	tester = false
+	lesson = ""
+	lesson_super = false
+	lesson_skill = false
+	starter = false
 	var migrated := false
 	var duel_mark: bool = false
 	var packed_token := ""
@@ -4052,6 +4068,9 @@ func _load_progress() -> void:
 			migrated = true
 		if cfg.has_section_key("progress", "lesson"):
 			lesson = str(cfg.get_value("progress", "lesson", ""))
+		lesson_super = bool(cfg.get_value("progress", "lesson_super", false))
+		lesson_skill = bool(cfg.get_value("progress", "lesson_skill", false))
+		starter = bool(cfg.get_value("progress", "starter", false))
 		if cfg.has_section_key("progress", "duel_celebrated"):
 			duel_celebrated = bool(cfg.get_value("progress", "duel_celebrated", false))
 		else:
@@ -4064,7 +4083,7 @@ func _load_progress() -> void:
 	_refresh_auto()
 	var paid := _take_road_pay()
 	_apply_skins()
-	if paid or _navy_dirty or migrated or duel_mark or (early_fresh and not _harness()):
+	if paid or _navy_dirty or migrated or duel_mark or starter_dirty or (early_fresh and not _harness()):
 		_save_progress()
 	if not _harness():
 		Tr.set_lang(saved_lang)
@@ -4109,6 +4128,7 @@ func _normalize_progress() -> void:
 	_trim_ranks()
 	_trim_favourites()
 	_settle_lesson()
+	_grant_starter()
 
 
 func _bind_lesson() -> void:
@@ -4137,14 +4157,24 @@ func _lesson_rank(step: String) -> int:
 			return 5
 		"quiet":
 			return 6
-		"prize":
+		"super":
 			return 7
-		"draw":
+		"superplace":
 			return 8
-		"pull":
+		"skill":
 			return 9
-		"done":
+		"prize":
 			return 10
+		"upgrade":
+			return 11
+		"rank":
+			return 12
+		"draw":
+			return 13
+		"pull":
+			return 14
+		"done":
+			return 15
 		_:
 			return -1
 
@@ -4163,6 +4193,19 @@ func _settle_lesson() -> void:
 		return
 	if cleared >= 1 and _lesson_rank(lesson) < _lesson_rank("prize"):
 		lesson = "prize"
+
+
+func _grant_starter() -> void:
+	if starter:
+		return
+	starter = true
+	starter_dirty = true
+	if cleared > 0 or diamonds > 0 or coins > 0 or last_pull != "" or unlocked > 1:
+		return
+	diamonds = STARTER_DIAMONDS
+	lesson = "play"
+	lesson_super = false
+	lesson_skill = false
 
 
 func _set_lesson(step: String) -> void:
@@ -4219,6 +4262,8 @@ func _lesson_fight() -> Node:
 func _lesson_tick() -> void:
 	if lesson_card == null or _harness():
 		return
+	if lesson == "":
+		_settle_lesson()
 	if lesson == "" or lesson == "done":
 		lesson_card.call("hide_lesson")
 		return
@@ -4242,86 +4287,127 @@ func _lesson_tick() -> void:
 	if screen == "battle" and fight != null and bool(fight.get("paused")) and not over:
 		lesson_card.call("hide_lesson")
 		return
+	var late := lesson == "prize" or lesson == "upgrade" or lesson == "rank" or lesson == "draw" or lesson == "pull"
 	if screen == "menu":
 		if lesson == "prize":
-			_set_lesson("draw")
-		if lesson == "draw":
-			text = "Lucky draw spends diamonds on a weapon, a skin, or a character. Press it."
-			mark = "draw"
-		elif lesson == "pull":
-			text = "Open Lucky draw. The lesson ends on that page."
+			_set_lesson("upgrade")
+		if lesson == "upgrade":
+			text = "Press Upgrade. A rank adds blood and damage."
+			mark = "upgrade"
+		elif lesson == "rank":
+			text = "Upgrade is on Home. Press Upgrade."
+			mark = "upgrade"
+		elif lesson == "draw" or lesson == "pull":
+			text = "Press Lucky draw. This account starts with 2000 diamonds."
 			mark = "draw"
 		elif _lesson_rank(lesson) < _lesson_rank("prize"):
-			if lesson == "play":
-				text = "First lesson. Press Play, then open level 1, First road."
-			else:
-				text = "The first road is still waiting. Press Play."
+			text = "Press Play."
 			mark = "play"
 	elif screen == "levels":
 		if _lesson_rank(lesson) <= _lesson_rank("level"):
 			if lesson == "play":
 				_set_lesson("level")
-			text = "Level 1, First road. Press it. That is the first fight."
+			text = "Press level 1, First road."
 			mark = "level"
-		elif lesson == "prize" or lesson == "draw" or lesson == "pull":
-			text = "Lucky draw is on Home. Press Back until you get there."
+		elif late:
+			text = "Press Back until you reach Home."
 	elif screen == "foe" or screen == "select":
 		if _lesson_rank(lesson) <= _lesson_rank("start"):
 			if _lesson_rank(lesson) < _lesson_rank("start"):
 				_set_lesson("start")
-			text = "Walkers hold the other gate. You bring the sword ninja. Press Start battle."
+			text = "Press Start battle."
 			mark = "start"
-		elif lesson == "prize" or lesson == "draw" or lesson == "pull":
-			text = "Lucky draw is on Home. Press Back until you get there."
+		elif late:
+			text = "Press Back until you reach Home."
 	elif screen == "foe_detail":
 		if _lesson_rank(lesson) <= _lesson_rank("start"):
 			text = "Press Back, then Start battle."
-		elif lesson == "prize" or lesson == "draw" or lesson == "pull":
-			text = "Lucky draw is on Home. Press Back until you get there."
+		elif late:
+			text = "Press Back until you reach Home."
 	elif screen == "demo":
 		if _lesson_rank(lesson) < _lesson_rank("prize"):
 			text = "Watch this fighter. The first road comes next."
+	elif screen == "upgrade":
+		if lesson == "upgrade":
+			_set_lesson("rank")
+		if lesson == "rank":
+			text = "Press the coin button on the Hero row."
+			mark = "rank"
+		elif lesson == "draw" or lesson == "pull":
+			text = "The hero is ranked. Press Back, then Lucky draw."
 	elif screen == "battle":
 		if not over and fight != null and int(fight.get("level_no")) == 1 and str(fight.get("mode")) == "" and _lesson_rank(lesson) < _lesson_rank("call"):
 			_set_lesson("call")
 		if lesson == "prize":
 			mark = "prize"
-			text = "The first road is clear. Opening the next level paid 100 diamonds. Press Home. Lucky draw is next."
+			text = "The first road is clear. Press Home."
 			if _lesson_control("prize") == null:
 				lesson_card.call("hide_lesson")
 				return
 		elif over and not won and _lesson_rank(lesson) < _lesson_rank("prize"):
 			mark = "rematch"
-			if _lesson_rank(lesson) >= _lesson_rank("quiet"):
-				text = "Your gate fell. Press Rematch, and keep a sword ninja in front of your gate."
-			else:
-				text = "Your gate fell. Press Rematch. Call the sword ninja, then slash."
+			text = "Your gate fell. Press Rematch."
 		elif lesson == "call":
 			mark = "call"
-			text = "Call the sword ninja. Press his button along the bottom, or the 1 key. He walks the road you are standing on. The number on the button is the value he costs, and you already have enough."
+			text = "Call the sword ninja. Press his button at the bottom, or the 1 key."
 		elif lesson == "slash":
 			mark = "slash"
-			text = "Slash. Press the sword button at the bottom right, or the J key. Move with WASD, or press the field and drag. The stick follows that hand."
+			text = "Slash. Press the sword button at the bottom right, or the J key."
 		elif lesson == "roads":
-			text = "He stays on the road you called him on. WASD or the stick changes roads. Your gate is on the left. Break the right one. Nine archers come out after it breaks, and you win when they fall. If one gets past, run back."
+			text = "Move with WASD, or press the field and drag. Change roads, hold your gate, and break the right one. Nine archers come out after it breaks."
 			ack = "I have it"
-		elif lesson == "quiet":
-			lesson_card.call("hide_lesson")
-			return
+		elif lesson == "super":
+			if fight != null and bool(fight.get("super_armed")):
+				_set_lesson("superplace")
+			mark = "super"
+			text = "Superpower is ready. Press the diamond."
+		elif lesson == "superplace":
+			if fight != null and not bool(fight.get("super_armed")):
+				var marks: Variant = fight.get("super_marks")
+				if marks is Dictionary and not (marks as Dictionary).is_empty():
+					lesson_super = true
+					_set_lesson("quiet")
+				else:
+					_set_lesson("super")
+			mark = "call"
+			text = "Press the sword ninja to place the superpower. That call costs double and sends more fighters."
+		elif lesson == "skill":
+			if fight != null and bool(fight.get("lesson_skill_used")):
+				lesson_skill = true
+				_set_lesson("quiet")
+			mark = "skill"
+			text = "A weapon skill is ready. Press its button."
+		elif lesson == "quiet" or lesson == "super" or lesson == "superplace" or lesson == "skill":
+			pass
+		if lesson == "quiet" and not over and fight != null:
+			if not lesson_super and int(fight.get("super_store")) >= 3000:
+				_set_lesson("super")
+				mark = "super"
+				text = "Superpower is ready. Press the diamond."
+			elif not lesson_skill and _lesson_skill_ready(fight):
+				_set_lesson("skill")
+				mark = "skill"
+				text = "A weapon skill is ready. Press its button."
+			else:
+				lesson_card.call("hide_lesson")
+				return
 	elif screen == "draw":
-		if lesson == "draw":
+		if lesson == "draw" or lesson == "upgrade" or lesson == "rank" or lesson == "prize":
 			_set_lesson("pull")
 		if lesson == "pull":
-			if diamonds >= Armory.DRAW_COST:
-				text = "You have enough diamonds. Press Draw. Weapon, skin, and character are the three lists. Band B is common, and pity counts the draws that miss a rarer band."
+			if diamonds >= Armory.DRAW_COST * 10:
+				text = "You have 2000 diamonds. Draw 10 costs 2000. Press Draw 10."
 				mark = "pull"
+			elif diamonds >= Armory.DRAW_COST:
+				text = "Press Draw."
+				mark = "pullone"
 			else:
-				text = "A draw is 200 diamonds. The left list is a weapon, a skin, or a character. Band B is common, Band A is rarer, Band S is rarest, and pity counts the misses. This clear paid 100 diamonds. One more level pays the rest, then Draw opens."
+				text = "A draw needs diamonds. Press Back and clear another level, then come back."
 				ack = "I understand"
-	elif lesson == "prize" or lesson == "draw" or lesson == "pull":
-		text = "Lucky draw is on Home. Press Back until you get there."
+	elif late:
+		text = "Press Back until you reach Home."
 	elif _lesson_rank(lesson) < _lesson_rank("prize"):
-		text = "The first road is still waiting. Press Back until you reach Home, then Play."
+		text = "Press Back until you reach Home, then Play."
 	if text == "":
 		lesson_card.call("hide_lesson")
 		return
@@ -4332,7 +4418,20 @@ func _lesson_tick() -> void:
 		if ctrl != null:
 			target = ctrl.get_global_rect()
 			use_hole = true
-	lesson_card.call("show_lesson", text, ack, target, use_hole)
+	var block := use_hole and lesson != "roads"
+	lesson_card.call("show_lesson", text, ack, target, use_hole, block)
+
+
+func _lesson_skill_ready(fight: Node) -> bool:
+	if fight == null or not bool(fight.get("skills_ready")):
+		return false
+	var buttons: Variant = fight.get("skill_buttons")
+	if not (buttons is Array):
+		return false
+	for raw in buttons:
+		if raw is Button and is_instance_valid(raw) and not (raw as Button).disabled:
+			return true
+	return false
 
 
 func _save_progress() -> void:
@@ -4390,6 +4489,9 @@ func _save_progress() -> void:
 	cfg.set_value("progress", "last_pull", last_pull)
 	cfg.set_value("progress", "duel_celebrated", duel_celebrated)
 	cfg.set_value("progress", "lesson", lesson)
+	cfg.set_value("progress", "lesson_super", lesson_super)
+	cfg.set_value("progress", "lesson_skill", lesson_skill)
+	cfg.set_value("progress", "starter", starter)
 	cfg.save(SAVE_PATH)
 	_store_armory_ledger()
 	Cloud.push(_snapshot())
@@ -4423,6 +4525,9 @@ func _snapshot() -> Dictionary:
 		"last_pull": last_pull,
 		"duel_celebrated": duel_celebrated,
 		"lesson": lesson,
+		"lesson_super": lesson_super,
+		"lesson_skill": lesson_skill,
+		"starter": starter,
 		"invasion_waves": invasion_waves,
 		"invasion_gems": invasion_gems,
 		"invasion_skills": invasion_skills,
@@ -4526,12 +4631,6 @@ func _on_cloud_save(data: Dictionary) -> void:
 		_replace_from_cloud(data)
 		_refresh_after_account(switching)
 		return
-	if applied_uid == "":
-		applied_uid = uid
-		switch_open = false
-		_save_progress()
-		_refresh_after_account(switching)
-		return
 	_replace_from_cloud(data)
 	_refresh_after_account(switching)
 
@@ -4606,6 +4705,9 @@ func _reset_progress_fields() -> void:
 	invasion_score = 1000
 	invasion_played = false
 	lesson = ""
+	lesson_super = false
+	lesson_skill = false
+	starter = false
 
 
 func _restore_guest() -> void:
@@ -4693,6 +4795,9 @@ func _replace_from_cloud(data: Dictionary) -> void:
 			duel_celebrated = Story.duel_open(cleared)
 		if data.has("lesson"):
 			lesson = str(data.get("lesson", ""))
+		lesson_super = _flag(data.get("lesson_super", false))
+		lesson_skill = _flag(data.get("lesson_skill", false))
+		starter = _flag(data.get("starter", false))
 		if data.has("invasion_waves"):
 			invasion_waves = str(data.get("invasion_waves", ""))
 			invasion_gems = str(data.get("invasion_gems", ""))
@@ -4807,6 +4912,9 @@ func _merge_from_cloud(data: Dictionary) -> void:
 		cloud_lesson = "done"
 	if cloud_lesson != "":
 		lesson = _further_lesson(lesson, cloud_lesson)
+	lesson_super = lesson_super or _flag(data.get("lesson_super", false))
+	lesson_skill = lesson_skill or _flag(data.get("lesson_skill", false))
+	starter = starter or _flag(data.get("starter", false))
 	if data.has("invasion_waves") and invasion_waves == "" and invasion_gems == "" and invasion_skills == "":
 		invasion_waves = str(data.get("invasion_waves", ""))
 		invasion_gems = str(data.get("invasion_gems", ""))
@@ -7369,7 +7477,7 @@ func _draw_bottom() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	var once := _menu_button("Draw", Color("3a6ea5"), _pull_times.bind(1), 200, 18)
-	once.set_meta("lesson", "pull")
+	once.set_meta("lesson", "pullone")
 	once.text = Tr.t("Draw") + "  ◆ 200"
 	once.disabled = diamonds < Armory.DRAW_COST
 	row.add_child(once)
@@ -7380,6 +7488,7 @@ func _draw_bottom() -> Control:
 	var ten := _menu_button("Draw 10", Color("b4233a"), _pull_times.bind(10), 210, 18)
 	ten.text = Tr.t("Draw 10") + "  ◆ 2000"
 	ten.disabled = diamonds < Armory.DRAW_COST * 10
+	ten.set_meta("lesson", "pull")
 	row.add_child(ten)
 	var back := _menu_button("Back", Color("f3e6c8"), _show_menu, 140, 18)
 	row.add_child(back)

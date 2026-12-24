@@ -315,6 +315,10 @@ const BOOT := """
       pity: String(data.pity || ''),
       roads: String(data.roads || ''),
       last_pull: String(data.last_pull || ''),
+      lesson: String(data.lesson || ''),
+      lesson_super: !!data.lesson_super,
+      lesson_skill: !!data.lesson_skill,
+      starter: !!data.starter,
       updated: firebase.firestore.FieldValue.serverTimestamp()
     };
     var saveUid = a.auth.currentUser.uid;

@@ -277,6 +277,7 @@ var skill_buttons: Array = []
 var skill_lock_left: float = 0.0
 var skill_lock_right: float = 0.0
 var skills_ready: bool = false
+var lesson_skill_used: bool = false
 var skill_winds: Array = []
 var cold_roads: Array = []
 var slash_fx: Array = []
@@ -520,6 +521,8 @@ func _build_hud() -> void:
 		gem.mouse_filter = Control.MOUSE_FILTER_STOP
 		UiSkin.apply(gem, Color("1a2438"), 16, Color("d5ecff"))
 		gem.pressed.connect(_arm_gem.bind(gem_i))
+		if gem_i == 0:
+			gem.set_meta("lesson", "super")
 		note_board.add_child(gem)
 		super_gems.append(gem)
 		gem_i += 1
@@ -4075,6 +4078,8 @@ func _build_skill_buttons() -> void:
 		UiSkin.apply(btn, cloth, 14, ink)
 		btn.add_theme_color_override("font_disabled_color", ink)
 		btn.set_meta("skill_id", id)
+		if skill_buttons.is_empty():
+			btn.set_meta("lesson", "skill")
 		btn.disabled = true
 		if ArmoryScript.needs_aim(id):
 			btn.button_down.connect(_arm_aim.bind(id))
@@ -4265,6 +4270,7 @@ func _paint_skills() -> void:
 func _press_skill(id: String) -> void:
 	if not skills_ready or finished or paused:
 		return
+	lesson_skill_used = true
 	if _skill_locked(_local_side()):
 		return
 	if duel and puppet:
@@ -4518,6 +4524,7 @@ func _root_allies(caster, road: int, x0: float, x1: float, seconds: float) -> vo
 func _arm_aim(id: String) -> void:
 	if not skills_ready or finished or paused or ex_aiming:
 		return
+	lesson_skill_used = true
 	if _skill_locked(_local_side()):
 		return
 	if not owns_skill(id, _local_side()):
