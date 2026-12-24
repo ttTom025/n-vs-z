@@ -650,6 +650,8 @@ func _begin_sword() -> void:
 	combo_step = -1
 	act_tool = "katana"
 	pending_kind = "sword"
+	if not bot and side == 0 and battle != null and battle.has_method("lesson_swung"):
+		battle.lesson_swung()
 
 
 func _land_combo() -> void:

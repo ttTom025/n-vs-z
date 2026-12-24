@@ -16,6 +16,7 @@ const DragScroll = preload("res://scripts/drag_scroll.gd")
 const Invasion = preload("res://scripts/invasion.gd")
 const InvasionDesk = preload("res://scripts/invasion_desk.gd")
 const FightGateScript = preload("res://scripts/fight_gate.gd")
+const LessonScript = preload("res://scripts/lesson.gd")
 const START_ART: Texture2D = preload("res://art/start_gate.png")
 const HOME_ART: Texture2D = preload("res://art/home_gate.png")
 
@@ -62,6 +63,8 @@ var unlocked: int = 1
 var cleared: int = 0
 var duel_celebrated: bool = false
 var duel_celebrate: bool = false
+var lesson: String = ""
+var lesson_card: Node = null
 var story_version: int = Story.VERSION
 var story_seen: Dictionary = {}
 var saved_lang: String = "en"
@@ -343,6 +346,7 @@ func _ready() -> void:
 	roster = Catalog.player_roster()
 	_bind_inputs()
 	_load_progress()
+	_bind_lesson()
 	_bind_net()
 	_bind_cloud()
 	if _has_arg("--layout"):
@@ -756,7 +760,9 @@ func _show_menu() -> void:
 		var road: Dictionary = Levels.level(nxt)
 		box.add_child(_home_button("Next level · %s" % str(road["name"]), Color("c44536"), next_level))
 	else:
-		box.add_child(_home_button("Play", Color("c44536"), _show_levels))
+		var play := _home_button("Play", Color("c44536"), _show_levels)
+		play.set_meta("lesson", "play")
+		box.add_child(play)
 	box.add_child(_fight_group())
 	box.add_child(_home_button("Choose a level", Color("e6c36a"), _show_levels))
 	box.add_child(_home_button("Shop", Color("7ec8b3"), _show_shop))
@@ -848,7 +854,10 @@ func _grouped_pair(left_text: String, left_color: Color, left_call: Callable, ri
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_home_button(left_text, left_color, left_call))
-	row.add_child(_home_button(right_text, right_color, right_call))
+	var right := _home_button(right_text, right_color, right_call)
+	if right_text == "Lucky draw":
+		right.set_meta("lesson", "draw")
+	row.add_child(right)
 	tray.add_child(row)
 	return tray
 
@@ -1101,6 +1110,7 @@ func _show_code() -> void:
 
 
 func _process(_delta: float) -> void:
+	_lesson_tick()
 	if invasion_wait:
 		invasion_left -= _delta
 		if invasion_left <= 0.0:
@@ -2112,6 +2122,8 @@ func _show_levels() -> void:
 			text += "\nLocked"
 		var button := _menu_button(text, Color("f6c445") if open else Color("a9b8c9"), _pick_level.bind(index))
 		button.disabled = not open
+		if index == 1:
+			button.set_meta("lesson", "level")
 		if not open:
 			_solid_disabled(button, Color("a9b8c9"), Color("3e4a57"))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2187,7 +2199,9 @@ func _show_foes() -> void:
 	var choose := _menu_button("Choose fighters", Color("f6c445"), _show_select, 220, 18)
 	actions.add_child(choose)
 	if _squad_ok():
-		actions.add_child(_menu_button("Start battle", Color("f6c445"), _begin_from_select, 220, 18))
+		var begin := _menu_button("Start battle", Color("f6c445"), _begin_from_select, 220, 18)
+		begin.set_meta("lesson", "start")
+		actions.add_child(begin)
 
 
 func _foe_row(id: String, kind: String) -> HBoxContainer:
@@ -2518,6 +2532,8 @@ func _show_select() -> void:
 		row.add_child(_menu_button("Leave", Color("6b3a32"), show_title, 180, 18))
 	var start_text := "Ready" if picking_duel else "Start battle"
 	start_button = _menu_button(start_text, Color("f6c445"), _begin_from_select)
+	if not picking_duel:
+		start_button.set_meta("lesson", "start")
 	row.add_child(start_button)
 	_refresh_cards()
 
@@ -2830,6 +2846,8 @@ func _open_battle(mode: String) -> void:
 	battle.rank_right = {}
 	_arm_battle(battle)
 	battle.start(loadout, mode, chosen_level)
+	if mode == "" and chosen_level == 1 and not picking_duel and _lesson_rank(lesson) < _lesson_rank("call"):
+		_set_lesson("call")
 
 
 func _begin_intro() -> bool:
@@ -2990,6 +3008,8 @@ func note_clear(level_index: int, elapsed: float = 0.0) -> void:
 		if not gift.is_empty():
 			_add_shards(str(gift.get("id", "")), "low", int(gift.get("count", 0)))
 			road_paid[level_index] = true
+	if first_clear and level_index == 1 and not _harness() and _lesson_rank(lesson) < _lesson_rank("prize"):
+		lesson = "prize"
 	if first_clear and level_index >= 10 and level_index <= 70 and level_index % 10 == 0:
 		if not skill_marks.has(level_index) and not _skill_choices().is_empty():
 			skill_due = level_index
@@ -4030,6 +4050,8 @@ func _load_progress() -> void:
 			story_seen = {}
 			story_version = Story.VERSION
 			migrated = true
+		if cfg.has_section_key("progress", "lesson"):
+			lesson = str(cfg.get_value("progress", "lesson", ""))
 		if cfg.has_section_key("progress", "duel_celebrated"):
 			duel_celebrated = bool(cfg.get_value("progress", "duel_celebrated", false))
 		else:
@@ -4086,6 +4108,231 @@ func _normalize_progress() -> void:
 	auto_left = clampi(auto_left, 0, AUTO_STOCK)
 	_trim_ranks()
 	_trim_favourites()
+	_settle_lesson()
+
+
+func _bind_lesson() -> void:
+	if _harness():
+		return
+	lesson_card = LessonScript.new()
+	lesson_card.name = "LessonCard"
+	add_child(lesson_card)
+	lesson_card.connect("skip_pressed", _lesson_skip)
+	lesson_card.connect("ack_pressed", _lesson_ack)
+
+
+func _lesson_rank(step: String) -> int:
+	match step:
+		"play":
+			return 0
+		"level":
+			return 1
+		"start":
+			return 2
+		"call":
+			return 3
+		"slash":
+			return 4
+		"roads":
+			return 5
+		"quiet":
+			return 6
+		"prize":
+			return 7
+		"draw":
+			return 8
+		"pull":
+			return 9
+		"done":
+			return 10
+		_:
+			return -1
+
+
+func _further_lesson(left: String, right: String) -> String:
+	if _lesson_rank(right) > _lesson_rank(left):
+		return right
+	return left
+
+
+func _settle_lesson() -> void:
+	if lesson == "done":
+		return
+	if _lesson_rank(lesson) < 0:
+		lesson = "done" if cleared >= 1 else "play"
+		return
+	if cleared >= 1 and _lesson_rank(lesson) < _lesson_rank("prize"):
+		lesson = "prize"
+
+
+func _set_lesson(step: String) -> void:
+	if lesson == step:
+		return
+	lesson = step
+	_save_progress()
+
+
+func _lesson_skip() -> void:
+	_set_lesson("done")
+
+
+func _lesson_ack() -> void:
+	if lesson == "roads":
+		_set_lesson("quiet")
+	elif lesson == "pull":
+		_set_lesson("done")
+
+
+func lesson_called() -> void:
+	if lesson == "call":
+		_set_lesson("slash")
+
+
+func lesson_swung() -> void:
+	if lesson == "slash":
+		_set_lesson("roads")
+
+
+func _lesson_control(id: String) -> Control:
+	return _lesson_walk(self, id)
+
+
+func _lesson_walk(node: Node, id: String) -> Control:
+	if node is Control:
+		var ctrl := node as Control
+		if str(ctrl.get_meta("lesson", "")) == id and ctrl.is_visible_in_tree() and ctrl.size.x > 2.0:
+			return ctrl
+	for child in node.get_children():
+		var found := _lesson_walk(child, id)
+		if found != null:
+			return found
+	return null
+
+
+func _lesson_fight() -> Node:
+	for child in get_children():
+		if child.get_script() == BattleScript:
+			return child
+	return null
+
+
+func _lesson_tick() -> void:
+	if lesson_card == null or _harness():
+		return
+	if lesson == "" or lesson == "done":
+		lesson_card.call("hide_lesson")
+		return
+	if screen == "story" or screen == "loading" or screen == "start" or screen == "name" or screen == "opening" or screen == "how":
+		lesson_card.call("hide_lesson")
+		return
+	var text := ""
+	var ack := ""
+	var mark := ""
+	var fight := _lesson_fight()
+	var over := false
+	var won := false
+	var invasion := false
+	if fight != null:
+		over = bool(fight.get("finished"))
+		won = int(fight.get("fallen_side")) == 1
+		invasion = bool(fight.get("invasion")) or bool(fight.get("duel")) or bool(fight.get("promo"))
+	if invasion:
+		lesson_card.call("hide_lesson")
+		return
+	if screen == "battle" and fight != null and bool(fight.get("paused")) and not over:
+		lesson_card.call("hide_lesson")
+		return
+	if screen == "menu":
+		if lesson == "prize":
+			_set_lesson("draw")
+		if lesson == "draw":
+			text = "Lucky draw spends diamonds on a weapon, a skin, or a character. Press it."
+			mark = "draw"
+		elif lesson == "pull":
+			text = "Open Lucky draw. The lesson ends on that page."
+			mark = "draw"
+		elif _lesson_rank(lesson) < _lesson_rank("prize"):
+			if lesson == "play":
+				text = "First lesson. Press Play, then open level 1, First road."
+			else:
+				text = "The first road is still waiting. Press Play."
+			mark = "play"
+	elif screen == "levels":
+		if _lesson_rank(lesson) <= _lesson_rank("level"):
+			if lesson == "play":
+				_set_lesson("level")
+			text = "Level 1, First road. Press it. That is the first fight."
+			mark = "level"
+		elif lesson == "prize" or lesson == "draw" or lesson == "pull":
+			text = "Lucky draw is on Home. Press Back until you get there."
+	elif screen == "foe" or screen == "select":
+		if _lesson_rank(lesson) <= _lesson_rank("start"):
+			if _lesson_rank(lesson) < _lesson_rank("start"):
+				_set_lesson("start")
+			text = "Walkers hold the other gate. You bring the sword ninja. Press Start battle."
+			mark = "start"
+		elif lesson == "prize" or lesson == "draw" or lesson == "pull":
+			text = "Lucky draw is on Home. Press Back until you get there."
+	elif screen == "foe_detail":
+		if _lesson_rank(lesson) <= _lesson_rank("start"):
+			text = "Press Back, then Start battle."
+		elif lesson == "prize" or lesson == "draw" or lesson == "pull":
+			text = "Lucky draw is on Home. Press Back until you get there."
+	elif screen == "demo":
+		if _lesson_rank(lesson) < _lesson_rank("prize"):
+			text = "Watch this fighter. The first road comes next."
+	elif screen == "battle":
+		if not over and fight != null and int(fight.get("level_no")) == 1 and str(fight.get("mode")) == "" and _lesson_rank(lesson) < _lesson_rank("call"):
+			_set_lesson("call")
+		if lesson == "prize":
+			mark = "prize"
+			text = "The first road is clear. Opening the next level paid 100 diamonds. Press Home. Lucky draw is next."
+			if _lesson_control("prize") == null:
+				lesson_card.call("hide_lesson")
+				return
+		elif over and not won and _lesson_rank(lesson) < _lesson_rank("prize"):
+			mark = "rematch"
+			if _lesson_rank(lesson) >= _lesson_rank("quiet"):
+				text = "Your gate fell. Press Rematch, and keep a sword ninja in front of your gate."
+			else:
+				text = "Your gate fell. Press Rematch. Call the sword ninja, then slash."
+		elif lesson == "call":
+			mark = "call"
+			text = "Call the sword ninja. Press his button along the bottom, or the 1 key. He walks the road you are standing on. The number on the button is the value he costs, and you already have enough."
+		elif lesson == "slash":
+			mark = "slash"
+			text = "Slash. Press the sword button at the bottom right, or the J key. Move with WASD, or press the field and drag. The stick follows that hand."
+		elif lesson == "roads":
+			text = "He stays on the road you called him on. WASD or the stick changes roads. Your gate is on the left. Break the right one. Nine archers come out after it breaks, and you win when they fall. If one gets past, run back."
+			ack = "I have it"
+		elif lesson == "quiet":
+			lesson_card.call("hide_lesson")
+			return
+	elif screen == "draw":
+		if lesson == "draw":
+			_set_lesson("pull")
+		if lesson == "pull":
+			if diamonds >= Armory.DRAW_COST:
+				text = "You have enough diamonds. Press Draw. Weapon, skin, and character are the three lists. Band B is common, and pity counts the draws that miss a rarer band."
+				mark = "pull"
+			else:
+				text = "A draw is 200 diamonds. The left list is a weapon, a skin, or a character. Band B is common, Band A is rarer, Band S is rarest, and pity counts the misses. This clear paid 100 diamonds. One more level pays the rest, then Draw opens."
+				ack = "I understand"
+	elif lesson == "prize" or lesson == "draw" or lesson == "pull":
+		text = "Lucky draw is on Home. Press Back until you get there."
+	elif _lesson_rank(lesson) < _lesson_rank("prize"):
+		text = "The first road is still waiting. Press Back until you reach Home, then Play."
+	if text == "":
+		lesson_card.call("hide_lesson")
+		return
+	var target := Rect2()
+	var use_hole := false
+	if mark != "":
+		var ctrl := _lesson_control(mark)
+		if ctrl != null:
+			target = ctrl.get_global_rect()
+			use_hole = true
+	lesson_card.call("show_lesson", text, ack, target, use_hole)
 
 
 func _save_progress() -> void:
@@ -4142,6 +4389,7 @@ func _save_progress() -> void:
 	cfg.set_value("progress", "roads", Armory.pack_roads(road_paid))
 	cfg.set_value("progress", "last_pull", last_pull)
 	cfg.set_value("progress", "duel_celebrated", duel_celebrated)
+	cfg.set_value("progress", "lesson", lesson)
 	cfg.save(SAVE_PATH)
 	_store_armory_ledger()
 	Cloud.push(_snapshot())
@@ -4174,6 +4422,7 @@ func _snapshot() -> Dictionary:
 		"roads": Armory.pack_roads(road_paid),
 		"last_pull": last_pull,
 		"duel_celebrated": duel_celebrated,
+		"lesson": lesson,
 		"invasion_waves": invasion_waves,
 		"invasion_gems": invasion_gems,
 		"invasion_skills": invasion_skills,
@@ -4356,6 +4605,7 @@ func _reset_progress_fields() -> void:
 	invasion_skills = ""
 	invasion_score = 1000
 	invasion_played = false
+	lesson = ""
 
 
 func _restore_guest() -> void:
@@ -4441,6 +4691,8 @@ func _replace_from_cloud(data: Dictionary) -> void:
 			duel_celebrated = _flag(data.get("duel_celebrated", false))
 		else:
 			duel_celebrated = Story.duel_open(cleared)
+		if data.has("lesson"):
+			lesson = str(data.get("lesson", ""))
 		if data.has("invasion_waves"):
 			invasion_waves = str(data.get("invasion_waves", ""))
 			invasion_gems = str(data.get("invasion_gems", ""))
@@ -4548,6 +4800,13 @@ func _merge_from_cloud(data: Dictionary) -> void:
 			intros[str(intro_key)] = true
 	if data.has("duel_celebrated"):
 		duel_celebrated = duel_celebrated or _flag(data.get("duel_celebrated", false))
+	var cloud_lesson := ""
+	if data.has("lesson"):
+		cloud_lesson = str(data.get("lesson", ""))
+	elif cleared >= 1:
+		cloud_lesson = "done"
+	if cloud_lesson != "":
+		lesson = _further_lesson(lesson, cloud_lesson)
 	if data.has("invasion_waves") and invasion_waves == "" and invasion_gems == "" and invasion_skills == "":
 		invasion_waves = str(data.get("invasion_waves", ""))
 		invasion_gems = str(data.get("invasion_gems", ""))
@@ -6569,6 +6828,7 @@ func _hero_preview() -> Control:
 		stage.sheet = true
 	stage.held = _held_weapons()
 	stage.front = true
+	stage.relax = true
 	stage.motion = true
 	return _preview_well(stage, 220, 160)
 
@@ -7109,6 +7369,7 @@ func _draw_bottom() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	var once := _menu_button("Draw", Color("3a6ea5"), _pull_times.bind(1), 200, 18)
+	once.set_meta("lesson", "pull")
 	once.text = Tr.t("Draw") + "  ◆ 200"
 	once.disabled = diamonds < Armory.DRAW_COST
 	row.add_child(once)
@@ -7174,6 +7435,8 @@ func _pull_times(times: int) -> void:
 		n += 1
 	draw_error = ""
 	reveal_queue = won
+	if lesson == "pull":
+		lesson = "done"
 	_save_progress()
 	_show_draw()
 	_play_reveal()
@@ -7933,6 +8196,7 @@ class CharacterStage:
 	var held: Array = []
 	var motion: bool = false
 	var front: bool = false
+	var relax: bool = false
 	var cheer: float = 0.0
 	var clock: float = 0.0
 
@@ -7984,7 +8248,7 @@ class CharacterStage:
 		var origin := Vector2(size.x * 0.5, origin_y)
 		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
 		if kind == "hero" and front:
-			Painter.paint_hero_preview(self, dress, sheet, held, clock)
+			Painter.paint_hero_preview(self, dress, sheet, held, clock, relax)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
 		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
@@ -8066,9 +8330,15 @@ class Portrait:
 			head_y = -64.0
 			foot_y = 26.0
 			span_x = 96.0
+		if kind == "hero":
+			head_y = -118.0
+			foot_y = 24.0
+			span_x = 108.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 8.0) / span_y)
-		if fit:
+		if kind == "hero":
+			zoom = clampf(zoom, 0.35, 4.2)
+		elif fit:
 			zoom = clampf(zoom, 0.35, 4.0)
 		else:
 			zoom = clampf(zoom, 3.2, 8.2)
@@ -8076,12 +8346,16 @@ class Portrait:
 		if origin_y + foot_y * zoom > size.y - 4.0:
 			origin_y = size.y - 4.0 - foot_y * zoom
 		var origin := Vector2(size.x * 0.46, origin_y)
+		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
+		if kind == "hero":
+			Painter.paint_hero_preview(self, dress, sheet, held, 0.0, false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			return
 		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
 		if not held.is_empty():
 			look["held"] = held
 		if not Painter.wears_own(kind):
 			look = Painter.dress_foe(look)
-		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
 		Painter.paint_local(self, look, {
 			"phase": "model",
 			"t": 0.0,

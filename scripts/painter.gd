@@ -4487,9 +4487,12 @@ static func preview_grip(cloth: String, col: int) -> Dictionary:
 	}
 
 
-static func paint_hero_preview(ci: CanvasItem, dress: String, sheet_on: bool, held: Array, clock: float) -> void:
+static func paint_hero_preview(ci: CanvasItem, dress: String, sheet_on: bool, held: Array, clock: float, relax: bool = false) -> void:
 	var cloth := preview_cloth(dress, sheet_on)
-	var col := posmod(int(floor(clock / 0.9)), 4)
+	# The photo holds the forward pose. The weapon page walks the relaxing cycle.
+	var col := 3
+	if relax:
+		col = posmod(int(floor(clock / 1.35)), 4)
 	var item: Dictionary = {}
 	for entry in held:
 		if not (entry is Dictionary):

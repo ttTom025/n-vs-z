@@ -562,6 +562,7 @@ func _build_hud() -> void:
 	shoot_btn.button_up.connect(func() -> void: shoot_hold = false)
 	hud.add_child(shoot_btn)
 	hud.add_child(sword_btn)
+	sword_btn.set_meta("lesson", "slash")
 	if invasion:
 		slot_scroll = ScrollContainer.new()
 		slot_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -601,6 +602,8 @@ func _build_hud() -> void:
 		btn.button_down.connect(_press_slot.bind(slot_index))
 		btn.button_up.connect(_set_hold.bind(slot_index, false))
 		btn.clip_text = true
+		if slot_buttons.is_empty():
+			btn.set_meta("lesson", "call")
 		if slot_row != null:
 			slot_row.add_child(btn)
 		else:
@@ -1417,6 +1420,9 @@ func summon_player(id: String) -> void:
 			_spawn_squad(entry, squad)
 	else:
 		_spawn(entry, 0)
+	var host := get_parent()
+	if host != null and host.has_method("lesson_called"):
+		host.lesson_called()
 
 
 func place_super(id: String) -> bool:
@@ -3358,6 +3364,12 @@ func _notification(what: int) -> void:
 		leaving = true
 
 
+func lesson_swung() -> void:
+	var host := get_parent()
+	if host != null and host.has_method("lesson_swung"):
+		host.lesson_swung()
+
+
 func _go_home() -> void:
 	leaving = true
 	castle_break = -2.0
@@ -3455,6 +3467,10 @@ func _overlay(title: String, body: String, buttons: Array, lines: PackedStringAr
 		var btn := Button.new()
 		btn.text = Tr.t(str(spec["text"]))
 		btn.set_meta("en", str(spec["text"]))
+		if str(spec["text"]) == "Home":
+			btn.set_meta("lesson", "prize")
+		elif str(spec["text"]) == "Rematch":
+			btn.set_meta("lesson", "rematch")
 		btn.custom_minimum_size = Vector2(280, 46)
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		UiSkin.apply(btn, Color("f6c445"), 20, Color("5c3b12"))
