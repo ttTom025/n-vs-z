@@ -1333,8 +1333,16 @@ func _lob_grenade() -> void:
 	var cover := span * 0.25
 	var front := position.x - facing * 56.0
 	var back := front - facing * cover
-	var start := clampf(minf(front, back), x0, x1)
-	var stop := clampf(maxf(front, back), x0, x1)
+	var start := minf(front, back)
+	var stop := maxf(front, back)
+	if start < x0:
+		stop += x0 - start
+		start = x0
+	if stop > x1:
+		start -= stop - x1
+		stop = x1
+	start = clampf(start, x0, x1)
+	stop = clampf(stop, x0, x1)
 	if stop - start < 24.0:
 		return
 	battle.drop_smoke_span(road, side, start, stop, 25.0)
@@ -2323,7 +2331,9 @@ func _sync_bars() -> void:
 		bits |= 4096
 	var motion := bits & (1 | 2 | 4 | 8 | 64 | 128 | 256 | 512 | 1024 | 4096 | 8192)
 	if hp_i == _bar_hp and max_i == _bar_max and level_stacks == _bar_stacks and bits == _bar_bits and motion == 0:
-		return
+		# The ceiling moves when the hint fades, and a clamped bar has to follow it.
+		if battle == null or not battle.has_method("blood_ceiling"):
+			return
 	_bar_hp = hp_i
 	_bar_max = max_i
 	_bar_stacks = level_stacks
@@ -2345,18 +2355,15 @@ func draw_bars(ci: Node2D) -> void:
 	var sc := _body_scale()
 	var shift := _body_shift(sc)
 	var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
-	var bar_y := -58.0 * sc
 	var bar_w := 36.0 * sc
 	var bar_h := 5.0
 	if _is_berserker():
-		var head := (BERSERK_HEAD_PX - BERSERK_ANCHOR_Y) * _berserk_mag(sc) + shift
-		bar_y = head - 18.0
 		bar_w = 64.0
 		bar_h = 7.0
 	elif _spans_roads():
-		bar_y = shift + BERSERK_TOP * sc - 14.0
 		bar_w = 36.0 * sc
 		bar_h = 8.0
+	var bar_y := _blood_bar_y(bar_h)
 	ci.draw_rect(Rect2(-bar_w * 0.5, bar_y, bar_w, bar_h), Color(0, 0, 0, 0.65))
 	var fill := Color("7dce6a") if ratio > 0.35 else Color("e24b3b")
 	ci.draw_rect(Rect2(-bar_w * 0.5, bar_y, bar_w * ratio, bar_h), fill)
@@ -2498,6 +2505,44 @@ func _draw_link(ci: Node2D, to: Vector2, ink: Color) -> void:
 		ci.draw_circle(from.lerp(to, u), 2.6, Color(ink.r, ink.g, ink.b, 0.9))
 
 
+func _head_px() -> float:
+	var paint := str(data.get("paint", data.get("id", "")))
+	if paint == "oni":
+		return 180.0
+	if paint == "berserker":
+		return 191.0
+	if paint == "glut":
+		return 190.0
+	if paint == "shell":
+		return 182.0
+	return 176.0
+
+
+func _drawn_head() -> float:
+	var sc := _body_scale()
+	var shift := _body_shift(sc)
+	if _is_berserker():
+		return (BERSERK_HEAD_PX - BERSERK_ANCHOR_Y) * _berserk_mag(sc) + shift
+	if _spans_roads():
+		return shift + BERSERK_TOP * sc
+	var mag := sc
+	if _person_paint() != "":
+		mag = sc * (168.0 / 380.0)
+		if Painter.base_paint(_person_paint()) == "cow":
+			mag *= Painter.COW_FIT
+	return shift + (_head_px() - BERSERK_ANCHOR_Y) * mag
+
+
+func _blood_bar_y(bar_h: float) -> float:
+	var bar_y := _drawn_head() - bar_h - 4.0
+	if battle != null and battle.has_method("blood_ceiling"):
+		var ceiling := float(battle.blood_ceiling())
+		var world := position.y + bar_y
+		if world < ceiling:
+			bar_y = ceiling - position.y
+	return bar_y
+
+
 func _is_super() -> bool:
 	return bool(data.get("super", false))
 
@@ -2525,8 +2570,13 @@ func grant_invasion_gem() -> void:
 	hp = minf(nxt_hp, hp * ratio)
 	max_hp = nxt_hp
 	attack_reach = float(data.get("reach", attack_reach))
+	var next_interval := float(data.get("interval", 0.0))
+	if next_interval > 0.0 and attack_timer > next_interval:
+		attack_timer = next_interval
 	_arm_super_body()
 	_ensure_gem_aura()
+	if battle != null and battle.has_method("awaken_invasion_super"):
+		battle.awaken_invasion_super(self)
 
 
 func _ensure_gem_aura() -> void:

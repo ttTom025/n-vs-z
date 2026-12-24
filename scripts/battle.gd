@@ -1699,7 +1699,7 @@ func _spawn_squad(entry: Dictionary, squad: int) -> void:
 			n_body += 1
 		return
 	if id == "cow":
-		_queue_cows(copy, squad)
+		_queue_cows(copy, squad, 0)
 		return
 	if id == "suicide" or id == "herald" or id == "shell" or id == "storm" or id == "oni" or id == "elder" or id == "glut" or id == "moth" or id == "firebow" or id == "fan" or id == "ward" or id == "javelin" or id == "drum" or id == "crow" or id == "smog" or id == "scope" or id == "aria" or id == "bomber":
 		var road := 1
@@ -1729,6 +1729,18 @@ func _spawn_howlers(entry: Dictionary, side: int, aims: Array) -> void:
 		if born != null and is_instance_valid(born) and born.has_method("mark_hunt"):
 			born.mark_hunt(prey)
 		n += 1
+
+
+func _field_long_arms(attacker_side: int) -> Array:
+	var found: Array = []
+	for body in units:
+		if body == null or not is_instance_valid(body) or not body.alive:
+			continue
+		if int(body.side) == attacker_side:
+			continue
+		if _body_long(body):
+			found.append(body)
+	return found
 
 
 func _long_arms(attacker_side: int) -> Array:
@@ -1902,7 +1914,7 @@ func _count(side: int) -> int:
 	return total
 
 
-func _queue_cows(entry: Dictionary, squad: int) -> void:
+func _queue_cows(entry: Dictionary, squad: int, side: int, first_delay: float = 0.0) -> void:
 	var road := 1
 	if hero != null and is_instance_valid(hero):
 		road = int(hero.lane)
@@ -1910,11 +1922,143 @@ func _queue_cows(entry: Dictionary, squad: int) -> void:
 	while n < squad:
 		arrivals.append({
 			"entry": entry,
-			"side": 0,
+			"side": side,
 			"road": road,
 			"back": 0.0,
-			"left": float(n) * 0.5,
+			"left": first_delay + float(n) * 0.5,
 		})
+		n += 1
+
+
+func awaken_invasion_super(unit) -> void:
+	if unit == null or not is_instance_valid(unit) or not unit.alive:
+		return
+	if bool(unit.data.get("super_awake", false)):
+		return
+	unit.data["super_awake"] = true
+	_list_frame = -1
+	_ensure_lists()
+	var id := str(unit.data.get("id", ""))
+	var side := int(unit.side)
+	if _stands_on_hero_road(id):
+		_send_to_hero_road(unit)
+	if id == "howler":
+		_awaken_howlers(unit)
+		return
+	var want := SuperFight.bodies(id)
+	if want <= 1:
+		return
+	if id == "cow":
+		var cow_entry := _super_seed(id)
+		if not cow_entry.is_empty():
+			_queue_cows(cow_entry, want - 1, side, 0.5)
+		return
+	var plan := _super_roads(id, want)
+	var skip_at := plan.find(int(unit.lane))
+	if skip_at < 0:
+		skip_at = 0
+	var used: Dictionary = {}
+	var n := 0
+	while n < plan.size():
+		var road := int(plan[n])
+		if n == skip_at:
+			n += 1
+			continue
+		if _count(side) >= MAX_SIDE:
+			return
+		var born = _spawn_super_mate(id, side, road, float(int(used.get(road, 0))) * 26.0)
+		used[road] = int(used.get(road, 0)) + 1
+		if born != null and is_instance_valid(born):
+			born.data["inv_wave"] = int(unit.data.get("inv_wave", 4))
+		n += 1
+
+
+func _super_seed(id: String) -> Dictionary:
+	var entry: Dictionary = Catalog.find_in(player_roster, id)
+	if entry.is_empty():
+		entry = Catalog.find_in(enemy_roster, id)
+	if entry.is_empty():
+		return {}
+	var copy := entry.duplicate()
+	copy["super"] = true
+	copy["gem_aura"] = true
+	copy["super_awake"] = true
+	copy["bounty"] = 0
+	return copy
+
+
+func _spawn_super_mate(id: String, side: int, road: int, back: float):
+	var copy := _super_seed(id)
+	if copy.is_empty():
+		return null
+	return _spawn(copy, side, road, back)
+
+
+func _stands_on_hero_road(id: String) -> bool:
+	return id == "herald" or id == "shell" or id == "storm" or id == "oni" or id == "elder" or id == "glut" or id == "moth" or id == "firebow" or id == "fan" or id == "ward" or id == "javelin" or id == "drum" or id == "crow" or id == "cow" or id == "smog" or id == "scope" or id == "aria" or id == "bomber"
+
+
+func _hero_road() -> int:
+	if hero != null and is_instance_valid(hero):
+		return clampi(int(hero.lane), 0, maxi(lane_ys.size() - 1, 0))
+	return clampi(1, 0, maxi(lane_ys.size() - 1, 0))
+
+
+func _send_to_hero_road(unit) -> void:
+	if unit == null or not is_instance_valid(unit):
+		return
+	var road := _hero_road()
+	unit.lane = road
+	unit.position.y = lane_y(road)
+
+
+func _super_roads(id: String, want: int) -> Array:
+	var plan: Array = []
+	if id == "walker":
+		plan = [0, 0, 0, 1, 1, 1, 1, 2, 2, 2]
+	elif id == "runner" or id == "knives":
+		plan = [0, 0, 0, 1, 1, 1, 2, 2, 2]
+	elif id == "viper" or id == "brood":
+		plan = [0, 1, 2]
+	elif id == "buck":
+		plan = [0, 0, 1, 1, 2, 2]
+	else:
+		var road := 1
+		if hero != null and is_instance_valid(hero):
+			road = int(hero.lane)
+		var n := 0
+		while n < want:
+			plan.append(road)
+			n += 1
+	var roads := maxi(lane_ys.size(), 1)
+	var fitted: Array = []
+	for raw in plan:
+		var road := int(raw)
+		if roads <= 1:
+			road = 0
+		elif road >= roads:
+			road = roads - 1
+		fitted.append(road)
+	return fitted
+
+
+func _awaken_howlers(unit) -> void:
+	var side := int(unit.side)
+	howler_watch = 6.0
+	howler_watch_side = side
+	var aims: Array = _field_long_arms(side)
+	if aims.is_empty():
+		return
+	if unit.has_method("mark_hunt"):
+		unit.mark_hunt(aims[0])
+	var n := 1
+	while n < aims.size():
+		if _count(side) >= MAX_SIDE:
+			return
+		var born = _spawn_super_mate("howler", side, int(unit.lane), float(n) * 22.0)
+		if born != null and is_instance_valid(born) and born.has_method("mark_hunt"):
+			born.mark_hunt(aims[n])
+			born.data["inv_wave"] = int(unit.data.get("inv_wave", 4))
 		n += 1
 
 
@@ -2125,6 +2269,15 @@ func fire_arrow(from: Vector2, aim: Vector2, amount: float, side: int, color: Co
 			start.x, start.y, end.x, end.y, side, reach, road,
 			1 if bold else 0, 1 if homing else 0, color.to_html(false),
 		])
+
+
+func blood_ceiling() -> float:
+	var floor_y := 8.0
+	if note_board != null:
+		floor_y = note_board.position.y + note_board.size.y + 3.0
+	if hint != null and hint.visible and hint.modulate.a > 0.2:
+		floor_y = maxf(floor_y, hint.position.y + 38.0)
+	return floor_y
 
 
 func lane_y(index: int) -> float:
@@ -2448,7 +2601,9 @@ func _spawn_invasion_unit(id: String, road: int, back: float, wave_index: int) -
 	if wave_index == 4 and _consume_pending(id):
 		copy["super"] = true
 		copy["gem_aura"] = true
-	_spawn(copy, 1, road, back)
+	var born = _spawn(copy, 1, road, back)
+	if born != null and is_instance_valid(born) and bool(born.data.get("super", false)):
+		awaken_invasion_super(born)
 
 
 func _consume_pending(id: String) -> bool:
