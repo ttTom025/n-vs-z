@@ -6935,7 +6935,6 @@ func _hero_preview() -> Control:
 	elif bool(sheet_worn.get("hero", false)):
 		stage.sheet = true
 	stage.held = _held_weapons()
-	stage.front = true
 	stage.relax = true
 	stage.motion = true
 	return _preview_well(stage, 220, 160)
@@ -8340,10 +8339,6 @@ class CharacterStage:
 			head_y = -64.0
 			foot_y = 26.0
 			span_x = 96.0
-		if kind == "hero" and front:
-			head_y = -118.0
-			foot_y = 24.0
-			span_x = 108.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 16.0) / span_y)
 		zoom = clampf(zoom, 0.35, 4.2)
@@ -8351,15 +8346,13 @@ class CharacterStage:
 		if cheer > 0.0:
 			hop = absf(sin(clock * 9.0)) * 16.0
 			zoom *= 0.9 + sin(clock * 7.0) * 0.04
+		elif relax:
+			hop = sin(clock * 2.1) * 2.4
 		var origin_y := 6.0 - head_y * zoom - hop
 		if origin_y + foot_y * zoom > size.y - 4.0:
 			origin_y = size.y - 4.0 - foot_y * zoom
 		var origin := Vector2(size.x * 0.5, origin_y)
 		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
-		if kind == "hero" and front:
-			Painter.paint_hero_preview(self, dress, sheet, held, clock, relax)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			return
 		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
 		if not held.is_empty():
 			look["held"] = held
@@ -8368,7 +8361,7 @@ class CharacterStage:
 		var phase := "model"
 		var along := 0.0
 		var beat := 0
-		if motion:
+		if motion and not relax:
 			var pace := 2.4 if cheer > 0.0 else 1.0
 			var span := fmod(clock * pace, 2.2)
 			if span < 0.55:
@@ -8439,15 +8432,9 @@ class Portrait:
 			head_y = -64.0
 			foot_y = 26.0
 			span_x = 96.0
-		if kind == "hero":
-			head_y = -118.0
-			foot_y = 24.0
-			span_x = 108.0
 		var span_y := foot_y - head_y
 		var zoom := minf((size.x - 12.0) / span_x, (size.y - 8.0) / span_y)
-		if kind == "hero":
-			zoom = clampf(zoom, 0.35, 4.2)
-		elif fit:
+		if fit:
 			zoom = clampf(zoom, 0.35, 4.0)
 		else:
 			zoom = clampf(zoom, 3.2, 8.2)
@@ -8455,16 +8442,12 @@ class Portrait:
 		if origin_y + foot_y * zoom > size.y - 4.0:
 			origin_y = size.y - 4.0 - foot_y * zoom
 		var origin := Vector2(size.x * 0.46, origin_y)
-		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
-		if kind == "hero":
-			Painter.paint_hero_preview(self, dress, sheet, held, 0.0, false)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			return
 		var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
 		if not held.is_empty():
 			look["held"] = held
 		if not Painter.wears_own(kind):
 			look = Painter.dress_foe(look)
+		draw_set_transform(origin, 0.0, Vector2(zoom, zoom))
 		Painter.paint_local(self, look, {
 			"phase": "model",
 			"t": 0.0,
