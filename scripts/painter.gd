@@ -4300,9 +4300,9 @@ static var PREVIEW_GRIP := PackedFloat32Array([
 # One grip per night-coat cell: hand x, hand y, and the weapon axis.
 # Rows follow the sheet. The bow stands upright, so its axis is unused.
 static var NIGHT_GRIP := PackedFloat32Array([
-	154.0, 272.0, -0.3554, -0.9347, 155.0, 272.0, -0.3807, -0.9247, 156.0, 271.0, -0.3760, -0.9266, 156.0, 271.0, -0.3599, -0.9330,
+	255.0, 284.0, 0.4200, -0.9080, 264.0, 284.0, 0.4200, -0.9080, 254.0, 284.0, 0.4200, -0.9080, 252.0, 284.0, 0.4200, -0.9080,
 	250.2, 281.0, 0.0000, -1.0000, 253.7, 261.0, 0.0000, -1.0000, 238.7, 301.8, 0.0000, -1.0000, 253.6, 261.7, 0.0000, -1.0000,
-	214.0, 279.0, 0.4903, -0.8716, 211.0, 277.0, 0.4930, -0.8700, 214.0, 279.0, 0.4903, -0.8716, 211.0, 277.0, 0.4930, -0.8700,
+	228.0, 280.0, 0.7840, -0.6210, 231.0, 279.0, 0.7840, -0.6210, 228.0, 280.0, 0.7840, -0.6210, 231.0, 279.0, 0.7840, -0.6210,
 	167.0, 224.0, -0.4119, 0.9112, 111.0, 262.0, 0.8708, -0.4916, 289.0, 260.0, 0.9975, 0.0712, 110.0, 277.0, 0.8559, 0.5171,
 	258.0, 269.0, 0.0434, 0.9991, 234.0, 277.0, 0.7198, -0.6941, 193.0, 240.0, 0.4027, -0.9153, 240.0, 283.0, 0.7223, -0.6916,
 	219.0, 260.0, 0.3690, -0.9294, 136.0, 296.0, 0.8524, 0.5228, 269.0, 275.0, -0.1833, 0.9831, 268.0, 273.0, -0.0392, 0.9992,
@@ -4371,6 +4371,7 @@ static func _paint_night_coat(ci: CanvasItem, phase: String, clock: float, act_u
 	var px := dest_h / 380.0
 	var hand: Vector2 = place.position + grip["at"] * px
 	paint_equipped_weapon(ci, family, str(item.get("element", "")), hand, grip["dir"], gear_reach(family, 0.0) * px, -1.0)
+	_cover_night_fist(ci, sheet, cell, place, grip["at"])
 
 
 # An action sheet: one painted row per strike, four frames, feet pinned.
@@ -4558,6 +4559,41 @@ static func _paint_hero_back(ci: CanvasItem, slot: int, item: Dictionary) -> voi
 
 
 static var _fist_stamps: Dictionary = {}
+
+
+static func _cover_night_fist(ci: CanvasItem, sheet: Texture2D, cell: Vector2i, place: Rect2, hand: Vector2) -> void:
+	# The night sheet is the whole coat. Stamp only the fist from this cell,
+	# then draw that stamp over the weapon so the hand closes on the grip.
+	if sheet == null:
+		return
+	var key := "night:%s:%d:%d:%d:%d" % [sheet.resource_path, cell.x, cell.y, int(round(hand.x)), int(round(hand.y))]
+	var found: Variant = _fist_stamps.get(key, null)
+	var stamp: Texture2D = found if found is Texture2D else null
+	if stamp == null:
+		var img := sheet.get_image()
+		if img == null:
+			return
+		var out := Image.create(460, 380, true, Image.FORMAT_RGBA8)
+		var ox := cell.x * 460
+		var oy := cell.y * 380
+		var rad := 18
+		var x0 := int(hand.x) - rad
+		var y0 := int(hand.y) - rad
+		var x1 := int(hand.x) + rad
+		var y1 := int(hand.y) + rad
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				if x < 0 or y < 0 or x >= 460 or y >= 380:
+					continue
+				if Vector2(float(x), float(y)).distance_to(hand) > float(rad):
+					continue
+				var c := img.get_pixel(ox + x, oy + y)
+				if not _fist_pixel(c):
+					continue
+				out.set_pixel(x, y, c)
+		stamp = ImageTexture.create_from_image(out)
+		_fist_stamps[key] = stamp
+	ci.draw_texture_rect(stamp, place, false)
 
 
 static func _cover_hero_fist(ci: CanvasItem, tex: Texture2D, hand: Vector2) -> void:
