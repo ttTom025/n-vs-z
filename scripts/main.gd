@@ -6027,8 +6027,7 @@ func _show_invasion_attack() -> void:
 
 
 func _show_invasion_defend() -> void:
-	if absorber_level < 1:
-		invasion_squad.erase("absorber")
+	invasion_squad.erase("absorber")
 	screen = "invasion_defend"
 	var box := _open_page("Invasion")
 	var lead := UiSkin.label(_invasion_status(), 16, Color("3a2a22"))
@@ -6040,7 +6039,7 @@ func _show_invasion_defend() -> void:
 		if not invasion_found:
 			box.add_child(_menu_button("Search", Color("f6c445"), _search_invasion, 420))
 		else:
-			var pick := UiSkin.label("Choose 6. Only these six can be called.", 16, Color("3a2a22"))
+			var pick := UiSkin.label("Choose 6. Only these six can be called. The absorber is only for the attack.", 16, Color("3a2a22"))
 			pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			pick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			box.add_child(pick)
@@ -6212,7 +6211,7 @@ func _on_invasion_saved(waves_text: String, gems_text: String, skills_text: Stri
 
 
 func _toggle_invasion_id(unit_id: String) -> void:
-	if unit_id == "absorber" and absorber_level < 1:
+	if unit_id == "absorber":
 		return
 	if invasion_squad.has(unit_id):
 		invasion_squad.erase(unit_id)
@@ -6223,8 +6222,7 @@ func _toggle_invasion_id(unit_id: String) -> void:
 
 
 func _launch_invasion() -> void:
-	if absorber_level < 1:
-		invasion_squad.erase("absorber")
+	invasion_squad.erase("absorber")
 	if invasion_squad.size() != 6:
 		return
 	if invasion_plan.is_empty():
@@ -6275,7 +6273,10 @@ func _invasion_roster() -> Array:
 func _invasion_defend_roster() -> Array:
 	var ids: Array = []
 	for raw in _invasion_roster():
-		ids.append(str(raw))
+		var unit_id := str(raw)
+		if unit_id == "absorber":
+			continue
+		ids.append(unit_id)
 	return ids
 
 
@@ -7373,7 +7374,7 @@ func _draw_rail() -> Control:
 	rail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rail.add_child(_draw_tab("weapon", "Weapon draw"))
 	rail.add_child(_draw_tab("skin", "Skin draw"))
-	rail.add_child(_draw_tab("character", "Character draw"))
+	rail.add_child(_draw_tab("character", "Character draw  ·  Locked"))
 	return rail
 
 
@@ -7474,7 +7475,7 @@ func _draw_bottom() -> Control:
 		last_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(last_label)
 	if draw_kind == "character":
-		var missing := UiSkin.label("The legend soldier is not in the clan yet.", 14, Color("e6c36a"))
+		var missing := UiSkin.label("Character draw is locked.", 14, Color("e6c36a"))
 		missing.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(missing)
 	if draw_error != "":
@@ -7487,15 +7488,16 @@ func _draw_bottom() -> Control:
 	var once := _menu_button("Draw", Color("3a6ea5"), _pull_times.bind(1), 200, 18)
 	once.set_meta("lesson", "pullone")
 	once.text = Tr.t("Draw") + "  ◆ 200"
-	once.disabled = diamonds < Armory.DRAW_COST
+	var draw_locked := draw_kind == "character"
+	once.disabled = draw_locked or diamonds < Armory.DRAW_COST
 	row.add_child(once)
 	var five := _menu_button("Draw 5", Color("c47a2a"), _pull_times.bind(5), 200, 18)
 	five.text = Tr.t("Draw 5") + "  ◆ 1000"
-	five.disabled = diamonds < Armory.DRAW_COST * 5
+	five.disabled = draw_locked or diamonds < Armory.DRAW_COST * 5
 	row.add_child(five)
 	var ten := _menu_button("Draw 10", Color("b4233a"), _pull_times.bind(10), 210, 18)
 	ten.text = Tr.t("Draw 10") + "  ◆ 2000"
-	ten.disabled = diamonds < Armory.DRAW_COST * 10
+	ten.disabled = draw_locked or diamonds < Armory.DRAW_COST * 10
 	ten.set_meta("lesson", "pull")
 	row.add_child(ten)
 	var back := _menu_button("Back", Color("f3e6c8"), _show_menu, 140, 18)
@@ -7534,6 +7536,10 @@ func _pull() -> void:
 
 func _pull_times(times: int) -> void:
 	_ensure_armory()
+	if draw_kind == "character":
+		draw_error = "Character draw is locked."
+		_show_draw()
+		return
 	var cost := Armory.DRAW_COST * times
 	if diamonds < cost:
 		draw_error = "Not enough diamonds."

@@ -1378,6 +1378,9 @@ func summon_player(id: String) -> void:
 		return
 	if id == "absorber" and not absorber_open:
 		return
+	# In an invasion the local player is the defender. Only the attack waves may use the absorber.
+	if invasion and id == "absorber":
+		return
 	var entry := Catalog.find_in(player_roster, id)
 	if entry.is_empty() and invasion:
 		entry = Catalog.find_in(enemy_roster, id)
@@ -2360,7 +2363,7 @@ func begin_invasion(plan: Dictionary, chosen: Array) -> void:
 	var defend: Array = []
 	for raw_id in chosen:
 		var called := str(raw_id)
-		if called == "absorber" and not absorber_open:
+		if called == "absorber":
 			continue
 		defend.append(called)
 	start(defend, "", 1)
