@@ -2077,6 +2077,10 @@ func _person_paint() -> String:
 	if paint == "suicide" or paint == "heal":
 		if Painter.person_anim(paint) != null:
 			return paint
+	# The sword ninja's new skin is the painted motion sheet.
+	if paint == "sword" and bool(look.get("sheet", false)) and str(look.get("dress", "")) == "":
+		if Painter.person_anim(paint) != null:
+			return paint
 	if paint == "" or str(look.get("dress", "")) != "" or bool(look.get("sheet", false)):
 		return ""
 	if Painter.person_anim(paint) == null:

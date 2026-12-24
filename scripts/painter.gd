@@ -135,6 +135,7 @@ const PEOPLE_ANIM := {
 	"assassin": preload("res://art/people/anim/assassin.png"),
 	"heal": preload("res://art/people/anim/heal.png"),
 	"level": preload("res://art/people/anim/level.png"),
+	"sword": preload("res://art/people/anim/sword.png"),
 }
 
 
@@ -1732,6 +1733,13 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	# These five keep the latest painted sheets even when a recolor is worn.
 	# A school coat or a night coat still replaces the picture.
 	var painted_person: bool = beast == "berserker" or beast == "horse" or beast == "suicide" or beast == "heal" or beast == "level"
+	# The sword ninja's new skin is a painted motion sheet: walk on the top row, slash on the bottom.
+	if beast == "sword" and bool(look.get("sheet", false)) and str(look.get("dress", "")) == "":
+		_tilt = 0.0
+		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
+		_paint_people(ci, "sword", pose)
+		_tilt = 0.0
+		return
 	if person != null and str(look.get("dress", "")) == "" and (not bool(look.get("sheet", false)) or painted_person):
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
@@ -4197,6 +4205,8 @@ static func person_region(phase: String, beat: int, along: float, clock: float, 
 	var row := 0
 	# Suicide and the healer have eight strike photos. Everyone else has six.
 	var strikes := 8 if paint == "suicide" or paint == "heal" else 6
+	if paint == "sword":
+		strikes = 4
 	if phase == "act" or slot >= 4:
 		row = 1
 		if slot >= 4 and slot <= 7:
@@ -4215,6 +4225,8 @@ static func person_region(phase: String, beat: int, along: float, clock: float, 
 		col = clampi(int(stride * 4.0), 0, 3)
 	elif slot >= 0:
 		col = clampi(slot, 0, 3)
+	if paint == "sword":
+		col = clampi(col, 0, 3)
 	return Rect2(col * 460, row * 380, 460, 380)
 
 
