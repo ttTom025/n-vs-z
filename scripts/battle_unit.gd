@@ -2071,15 +2071,14 @@ func _keep_picture() -> void:
 
 
 func _person_paint() -> String:
+	var worn := Painter.look_sheet(look)
+	if worn != "":
+		return worn
 	var paint := str(look.get("paint", ""))
-	# The bomb and the healer are the painted sheets in every skin.
-	# A recolor used to bake the old hood back over those pictures.
+	# The bomb and the healer keep their painted default sheets.
+	# A school coat or a night coat uses the latest drawing instead.
 	if paint == "suicide" or paint == "heal":
-		if Painter.person_anim(paint) != null:
-			return paint
-	# The sword ninja's painted motion sheet is the skin. A school coat or a night coat still replaces it.
-	if paint == "sword" and str(look.get("dress", "")) == "":
-		if Painter.person_anim(paint) != null:
+		if str(look.get("dress", "")) == "" and Painter.person_anim(paint) != null:
 			return paint
 	if paint == "" or str(look.get("dress", "")) != "" or bool(look.get("sheet", false)):
 		return ""
@@ -2160,7 +2159,7 @@ func _place_sprite() -> void:
 	var mag := sc
 	if _person_paint() != "":
 		mag = sc * (168.0 / 380.0)
-		if _person_paint() == "cow":
+		if Painter.base_paint(_person_paint()) == "cow":
 			mag *= Painter.COW_FIT
 	var face := mag
 	if facing < 0.0:

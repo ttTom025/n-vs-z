@@ -1030,27 +1030,27 @@ func _skin_title(id: String) -> String:
 func _skin_line(id: String) -> String:
 	match id:
 		"sword":
-			return "Black hood, silver bands, and a silver sword."
+			return "Black mask, silver bands, and a silver sword."
 		"archer":
-			return "Green scarf, green eyes, bow, and a quiver."
+			return "Green scarf, green clothes, bow, and a quiver."
 		"shield":
 			return "Brown coat and a round gold shield."
 		"saber":
-			return "Black hood, red scarf, and a dark curved sword."
+			return "Maroon scarf, maroon clothes, and a curved sword."
 		"lancer":
-			return "Blue hood and a blue spear."
+			return "Blue scarf, blue clothes, and a blue spear."
 		"berserker":
-			return "Red armor, bare arms, and a gold axe."
+			return "Red scarf, red clothes, and a gold axe."
 		"horse":
-			return "Black rider, red saddle, and a gold sword."
+			return "Orange scarf, a tan horse, and a gold sword."
 		"suicide":
-			return "Black hood, red sash, and a lit bomb."
+			return "Gray scarf, an orange sash, and a lit bomb."
 		"assassin":
-			return "Purple hood and a purple dagger."
+			return "Purple scarf, purple clothes, and a purple dagger."
 		"heal":
-			return "White robe and a teal crystal staff."
+			return "White mask, white coat, and a teal crystal staff."
 		"level":
-			return "Gold hood and an open scroll."
+			return "Yellow scarf, yellow clothes, and an open scroll."
 		"hero":
 			return "White hood, red scarf, and a silver sword."
 		_:
@@ -1344,7 +1344,10 @@ func _shop_school(id: String) -> HBoxContainer:
 	name.text = Tr.t(_skin_title(id)) + " · " + Tr.t("School uniform")
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(name)
-	var blurb := UiSkin.label("Navy jacket, red scarf, and this fighter's own weapon.", 15, Color("2c2118"))
+	var school_line := "Navy jacket, red scarf, and this fighter's own weapon."
+	if id != "hero":
+		school_line = "A school jacket in this fighter's color, a scarf, and this fighter's own weapon."
+	var blurb := UiSkin.label(school_line, 15, Color("2c2118"))
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(blurb)
@@ -1379,7 +1382,10 @@ func _shop_night(id: String) -> HBoxContainer:
 	name.text = Tr.t(_skin_title(id)) + " · " + Tr.t("Night coat")
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(name)
-	var blurb := UiSkin.label("A long black coat with a crimson lining and a gold clasp.", 15, Color("2c2118"))
+	var night_line := "A long black coat with a crimson lining and a gold clasp."
+	if id != "hero":
+		night_line = "A long coat in this fighter's color, with a red lining."
+	var blurb := UiSkin.label(night_line, 15, Color("2c2118"))
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(blurb)

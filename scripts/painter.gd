@@ -138,6 +138,43 @@ const PEOPLE_ANIM := {
 	"sword": preload("res://art/people/anim/sword.png"),
 }
 
+# Latest New skin, School uniform, and Night coat drawings. Side view, facing right.
+const LOOK_ANIM := {
+	"sword_sheet": preload("res://art/people/look/sword_sheet.png"),
+	"sword_school": preload("res://art/people/look/sword_school.png"),
+	"sword_night": preload("res://art/people/look/sword_night.png"),
+	"archer_sheet": preload("res://art/people/look/archer_sheet.png"),
+	"archer_school": preload("res://art/people/look/archer_school.png"),
+	"archer_night": preload("res://art/people/look/archer_night.png"),
+	"shield_sheet": preload("res://art/people/look/shield_sheet.png"),
+	"shield_school": preload("res://art/people/look/shield_school.png"),
+	"shield_night": preload("res://art/people/look/shield_night.png"),
+	"saber_sheet": preload("res://art/people/look/saber_sheet.png"),
+	"saber_school": preload("res://art/people/look/saber_school.png"),
+	"saber_night": preload("res://art/people/look/saber_night.png"),
+	"lancer_sheet": preload("res://art/people/look/lancer_sheet.png"),
+	"lancer_school": preload("res://art/people/look/lancer_school.png"),
+	"lancer_night": preload("res://art/people/look/lancer_night.png"),
+	"berserker_sheet": preload("res://art/people/look/berserker_sheet.png"),
+	"berserker_school": preload("res://art/people/look/berserker_school.png"),
+	"berserker_night": preload("res://art/people/look/berserker_night.png"),
+	"horse_sheet": preload("res://art/people/look/horse_sheet.png"),
+	"horse_school": preload("res://art/people/look/horse_school.png"),
+	"horse_night": preload("res://art/people/look/horse_night.png"),
+	"suicide_sheet": preload("res://art/people/look/suicide_sheet.png"),
+	"suicide_school": preload("res://art/people/look/suicide_school.png"),
+	"suicide_night": preload("res://art/people/look/suicide_night.png"),
+	"assassin_sheet": preload("res://art/people/look/assassin_sheet.png"),
+	"assassin_school": preload("res://art/people/look/assassin_school.png"),
+	"assassin_night": preload("res://art/people/look/assassin_night.png"),
+	"heal_sheet": preload("res://art/people/look/heal_sheet.png"),
+	"heal_school": preload("res://art/people/look/heal_school.png"),
+	"heal_night": preload("res://art/people/look/heal_night.png"),
+	"level_sheet": preload("res://art/people/look/level_sheet.png"),
+	"level_school": preload("res://art/people/look/level_school.png"),
+	"level_night": preload("res://art/people/look/level_night.png"),
+}
+
 
 static func as_monster(look: Dictionary) -> Dictionary:
 	var row := look.duplicate()
@@ -1733,12 +1770,13 @@ static func paint_local(ci: CanvasItem, look: Dictionary, pose: Dictionary) -> v
 	# These five keep the latest painted sheets even when a recolor is worn.
 	# A school coat or a night coat still replaces the picture.
 	var painted_person: bool = beast == "berserker" or beast == "horse" or beast == "suicide" or beast == "heal" or beast == "level"
-	# The sword ninja's painted motion sheet is the skin: walk on the top row, slash on the bottom.
-	# A school coat or a night coat still replaces the picture.
-	if beast == "sword" and str(look.get("dress", "")) == "":
+	# New skin, school uniform, and night coat use the latest drawings.
+	# The sword default uses that same new-skin drawing.
+	var look_key := look_sheet(look)
+	if look_key != "":
 		_tilt = 0.0
 		_ellipse(ci, Vector2(0.0, 22.0), 16.0, 4.0, Color(0, 0, 0, 0.28))
-		_paint_people(ci, "sword", pose)
+		_paint_people(ci, look_key, pose)
 		_tilt = 0.0
 		return
 	if person != null and str(look.get("dress", "")) == "" and (not bool(look.get("sheet", false)) or painted_person):
@@ -4192,7 +4230,39 @@ static func _people_tex(paint: String) -> Texture2D:
 	return null
 
 
+static func base_paint(paint: String) -> String:
+	if paint.ends_with("_sheet"):
+		return paint.substr(0, paint.length() - 6)
+	if paint.ends_with("_school"):
+		return paint.substr(0, paint.length() - 7)
+	if paint.ends_with("_night"):
+		return paint.substr(0, paint.length() - 6)
+	return paint
+
+
+static func look_sheet(look: Dictionary) -> String:
+	var paint := str(look.get("paint", ""))
+	if paint == "hero" or not wears_own(paint):
+		return ""
+	var dress := str(look.get("dress", ""))
+	var key := ""
+	if dress == "school":
+		key = paint + "_school"
+	elif dress == "night":
+		key = paint + "_night"
+	elif bool(look.get("sheet", false)) or paint == "sword":
+		# Sword Nothing follows the latest new-skin drawing.
+		if dress == "":
+			key = paint + "_sheet"
+	if key != "" and LOOK_ANIM.has(key):
+		return key
+	return ""
+
+
 static func person_anim(paint: String) -> Texture2D:
+	var worn: Variant = LOOK_ANIM.get(paint, null)
+	if worn is Texture2D:
+		return worn
 	var found: Variant = PEOPLE_ANIM.get(paint, null)
 	if found is Texture2D:
 		return found
@@ -4206,6 +4276,7 @@ static func person_region(phase: String, beat: int, along: float, clock: float, 
 	var col := 0
 	var row := 0
 	# Suicide and the healer have eight strike photos. Everyone else has six.
+	paint = base_paint(paint)
 	var strikes := 8 if paint == "suicide" or paint == "heal" else 6
 	if paint == "sword":
 		strikes = 4
@@ -4233,7 +4304,8 @@ static func person_region(phase: String, beat: int, along: float, clock: float, 
 
 
 static func _paint_people(ci: CanvasItem, paint: String, pose: Dictionary) -> void:
-	var lift := 36.0 if paint == "crow" or paint == "moth" else 0.0
+	var body := base_paint(paint)
+	var lift := 36.0 if body == "crow" or body == "moth" else 0.0
 	var tex := person_anim(paint)
 	var region := Rect2(0, 0, 460, 380)
 	if tex == null:
@@ -4242,8 +4314,8 @@ static func _paint_people(ci: CanvasItem, paint: String, pose: Dictionary) -> vo
 			return
 		region = Rect2(0, 0, tex.get_width(), tex.get_height())
 	else:
-		region = person_region(str(pose.get("phase", "idle")), int(pose.get("beat", 0)), float(pose.get("t", 0.0)), float(pose.get("clock", 0.0)), int(pose.get("slot", -1)), paint)
-	var dest_h := 168.0 * (COW_FIT if paint == "cow" else 1.0)
+		region = person_region(str(pose.get("phase", "idle")), int(pose.get("beat", 0)), float(pose.get("t", 0.0)), float(pose.get("clock", 0.0)), int(pose.get("slot", -1)), body)
+	var dest_h := 168.0 * (COW_FIT if body == "cow" else 1.0)
 	var dest_w := dest_h * region.size.x / region.size.y
 	var feet := Vector2(190.0, 345.0) * (dest_h / 380.0)
 	var origin := Vector2(0.0, 18.0 - lift) - feet
