@@ -18,7 +18,7 @@ const InvasionDesk = preload("res://scripts/invasion_desk.gd")
 const FightGateScript = preload("res://scripts/fight_gate.gd")
 const LessonScript = preload("res://scripts/lesson.gd")
 const START_ART: Texture2D = preload("res://art/start_gate.png")
-const HOME_ART: Texture2D = preload("res://art/home_gate.png")
+const HOME_ART: Texture2D = preload("res://art/home_lobby.png")
 const HomeLobby = preload("res://scripts/home_lobby.gd")
 const SignMark = preload("res://scripts/sign_mark.gd")
 
@@ -852,6 +852,7 @@ func _place(node: Control, anchor_l: float, anchor_t: float, anchor_r: float, an
 
 
 func _lobby_tile(mark: String, caption: String, color: Color, action: Callable) -> Button:
+	color.a = 0.88
 	var button := _mark_button(mark, caption, color, action)
 	button.custom_minimum_size = Vector2(168, 76)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
