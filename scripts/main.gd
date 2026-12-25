@@ -19,6 +19,7 @@ const FightGateScript = preload("res://scripts/fight_gate.gd")
 const LessonScript = preload("res://scripts/lesson.gd")
 const START_ART: Texture2D = preload("res://art/start_gate.png")
 const HOME_ART: Texture2D = preload("res://art/home_gate.png")
+const HomeLobby = preload("res://scripts/home_lobby.gd")
 
 const SAVE_PATH := "user://progress.cfg"
 const GUEST_PATH := "user://guest.cfg"
@@ -706,9 +707,12 @@ func _show_menu() -> void:
 	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	back.texture = HOME_ART
 	root.add_child(back)
+	var lobby := HomeLobby.new()
+	lobby.set_cast(_lobby_cast())
+	root.add_child(lobby)
 	var shell := PanelContainer.new()
 	shell.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	shell.offset_left = -560.0
+	shell.offset_left = -520.0
 	shell.offset_top = 12.0
 	shell.offset_right = -16.0
 	shell.offset_bottom = 708.0
@@ -722,36 +726,27 @@ func _show_menu() -> void:
 	sheet.add_theme_stylebox_override("panel", UiSkin.parchment())
 	shell.add_child(sheet)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 3)
+	box.add_theme_constant_override("separation", 8)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sheet.add_child(box)
-	var title := UiSkin.label("Home", 32, Color("6b3a1e"))
+	var title := UiSkin.label("N-vs-Z", 34, Color("6b3a1e"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_child(title)
 	box.add_child(_lang_row())
-	var night := UiSkin.label("The clan gate, after dark.", 15, Color("8a5a2a"))
-	night.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	night.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	night.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(night)
-	var purse := UiSkin.label("◆  %d" % diamonds, 30, Color("1c140e"))
-	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var purse_row := HBoxContainer.new()
+	purse_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	purse_row.add_theme_constant_override("separation", 18)
+	purse_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_child(purse_row)
+	var purse := UiSkin.label("◆  %d" % diamonds, 26, Color("1c140e"))
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(purse)
-	var diamonds_name := UiSkin.label("diamonds", 13, Color("8a5a2a"))
-	diamonds_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	diamonds_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	diamonds_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(diamonds_name)
-	var coin_purse := UiSkin.label("Coins  %d" % coins, 15, Color("8a5a2a"))
-	coin_purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	purse_row.add_child(purse)
+	var coin_purse := UiSkin.label("●  %d" % coins, 26, Color("1c140e"))
 	coin_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coin_purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(coin_purse)
+	purse_row.add_child(coin_purse)
 	if _wants_account_row():
 		var account := UiSkin.label(_account_line(), 14, Color("6b3a1e"))
 		account.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -760,31 +755,54 @@ func _show_menu() -> void:
 		account.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		account.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(account)
-		box.add_child(_home_button("Switch account", Color("fff8ea"), _switch_account))
+		var account_row := HBoxContainer.new()
+		account_row.add_theme_constant_override("separation", 8)
+		account_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		box.add_child(account_row)
+		var switch_btn := _home_button("⇄", Color("fff8ea"), _switch_account)
+		switch_btn.set_meta("en", "Switch account")
+		account_row.add_child(switch_btn)
 		if Cloud.signed_in and game_name.length() >= 2:
-			box.add_child(_home_button("Profile", Color("f3e6c8"), _show_own_profile))
+			var profile_btn := _home_button("☺", Color("f3e6c8"), _show_own_profile)
+			profile_btn.set_meta("en", "Profile")
+			account_row.add_child(profile_btn)
 	var nxt := _next_index()
 	if nxt >= 1:
 		var road: Dictionary = Levels.level(nxt)
-		box.add_child(_home_button("Next level · %s" % str(road["name"]), Color("c44536"), next_level))
+		var play_next := _home_button("▶  %d" % nxt, Color("c44536"), next_level)
+		play_next.set_meta("en", "Next level · %s" % str(road["name"]))
+		play_next.custom_minimum_size = Vector2(0, 64)
+		play_next.add_theme_font_size_override("font_size", 28)
+		box.add_child(play_next)
 	else:
 		var play := _home_button("Play", Color("c44536"), _show_levels)
 		play.set_meta("lesson", "play")
+		play.custom_minimum_size = Vector2(0, 64)
+		play.add_theme_font_size_override("font_size", 28)
 		box.add_child(play)
-	box.add_child(_fight_group())
-	box.add_child(_home_button("Choose a level", Color("e6c36a"), _show_levels))
-	box.add_child(_home_button("Shop", Color("7ec8b3"), _show_shop))
-	box.add_child(_grouped_pair(
-		"Weapon", Color("e07a3d"), _show_weapon,
-		"Lucky draw", Color("7a4a9a"), _show_draw
-	))
-	box.add_child(_grouped_pair(
-		"Upgrade", Color("e6c36a"), _show_upgrade,
-		"Characters", Color("1e3f8f"), _show_characters
-	))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	grid.add_child(_mark_button("map", "Levels", Color("e6c36a"), _show_levels))
+	grid.add_child(_mark_button("flag", "Invasion", Color("8d3a4a"), _show_invasion))
+	grid.add_child(_duel_mark())
+	grid.add_child(_mark_button("bag", "Shop", Color("7ec8b3"), _show_shop))
+	grid.add_child(_mark_button("sword", "Weapon", Color("e07a3d"), _show_weapon))
+	var draw_btn := _mark_button("star", "Draw", Color("7a4a9a"), _show_draw)
+	draw_btn.set_meta("lesson", "draw")
+	grid.add_child(draw_btn)
+	var up_btn := _mark_button("up", "Upgrade", Color("e6c36a"), _show_upgrade)
+	up_btn.set_meta("lesson", "upgrade")
+	grid.add_child(up_btn)
+	grid.add_child(_mark_button("folk", "Cast", Color("1e3f8f"), _show_characters))
 	if _wants_account_row():
-		box.add_child(_home_button("Ranking", Color("e7c07a"), _show_rank))
-	box.add_child(_fullscreen_button())
+		grid.add_child(_mark_button("cup", "Rank", Color("e7c07a"), _show_rank))
+	else:
+		grid.add_child(_mark_button("full", "⛶", Color("f3e6c8"), _toggle_fullscreen))
 	var gear := GearButton.new()
 	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	gear.offset_left = -62.0
@@ -809,10 +827,54 @@ func _lang_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
-	row.add_child(_lang_button("English", "en"))
-	row.add_child(_lang_button("繁體中文", "zh"))
-	row.add_child(_lang_button("簡體中文", "zh_cn"))
+	row.add_child(_lang_button("EN", "en"))
+	row.add_child(_lang_button("繁", "zh"))
+	row.add_child(_lang_button("简", "zh_cn"))
 	return row
+
+
+func _lobby_cast() -> Array:
+	var ids: Array = ["hero", "sword", "archer", "shield", "lancer"]
+	var rows: Array = []
+	for raw in ids:
+		var id := str(raw)
+		var worn: Dictionary = _skin_choices(id)[_worn_skin_index(id)]
+		var dress := str(worn.get("dress", ""))
+		if id == "hero":
+			var fancy := _fancy_worn()
+			if fancy != "":
+				dress = fancy
+		rows.append({
+			"id": id,
+			"sheet": bool(worn.get("sheet", false)),
+			"dress": dress,
+		})
+	return rows
+
+
+func _mark_button(mark: String, caption: String, color: Color, action: Callable) -> Button:
+	var button := MarkButton.new()
+	button.mark = mark
+	button.caption = caption
+	button.custom_minimum_size = Vector2(0, 78)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var lum := color.r * 0.3 + color.g * 0.59 + color.b * 0.11
+	UiSkin.apply(button, color, 14, Color("1c140e") if lum > 0.62 else Color("f3e6c8"))
+	button.set_meta("en", caption)
+	button.pressed.connect(func() -> void:
+		Sfx.play("click", 1.0, -6.0)
+		action.call()
+	)
+	return button
+
+
+func _duel_mark() -> Button:
+	var button := _duel_button()
+	button.custom_minimum_size = Vector2(0, 78)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return button
 
 
 func _lang_button(label: String, code: String) -> Button:
@@ -911,7 +973,7 @@ func _settings_card() -> PanelContainer:
 	shell.offset_left = -468.0
 	shell.offset_top = 64.0
 	shell.offset_right = -12.0
-	shell.offset_bottom = 248.0
+	shell.offset_bottom = 468.0
 	shell.mouse_filter = Control.MOUSE_FILTER_STOP
 	shell.add_theme_stylebox_override("panel", UiSkin.wood_frame())
 	var sheet := PanelContainer.new()
@@ -933,11 +995,82 @@ func _settings_card() -> PanelContainer:
 		))
 	else:
 		box.add_child(_home_button("Quit", Color("6b3a32"), func() -> void: get_tree().quit()))
+	box.add_child(_feel_row("≋", Prefs.shake, _set_shake))
+	box.add_child(_feel_row("♪", Prefs.sfx, _set_sfx))
+	box.add_child(_feel_row("♫", Prefs.music, _set_music))
+	box.add_child(_feel_row("◉", Prefs.voice, _set_voice))
+	var nums := _menu_button("123" if Prefs.numbers else "123̸", Color("f3e6c8"), _toggle_numbers, 0, 18)
+	nums.custom_minimum_size = Vector2(0, 40)
+	nums.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(nums)
+	box.add_child(_fullscreen_button())
 	box.add_child(_grouped_pair(
-		"Code", Color("c4a574"), _show_code,
-		"How to play", Color("f3e6c8"), _show_how
+		"⌘", Color("c4a574"), _show_code,
+		"?", Color("f3e6c8"), _show_how
 	))
 	return shell
+
+
+func _feel_row(mark: String, value: float, action: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var icon := UiSkin.label(mark, 22, Color("6b3a1e"))
+	icon.custom_minimum_size = Vector2(36, 28)
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(0, 28)
+	slider.value_changed.connect(action)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("c4a574")
+	track.set_corner_radius_all(6)
+	track.content_margin_top = 7
+	track.content_margin_bottom = 7
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("c44536")
+	fill.set_corner_radius_all(6)
+	fill.content_margin_top = 7
+	fill.content_margin_bottom = 7
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	row.add_child(slider)
+	return row
+
+
+func _set_shake(value: float) -> void:
+	Prefs.shake = clampf(value, 0.0, 1.0)
+	Prefs.save_prefs()
+
+
+func _set_sfx(value: float) -> void:
+	Prefs.sfx = clampf(value, 0.0, 1.0)
+	Prefs.save_prefs()
+
+
+func _set_music(value: float) -> void:
+	Prefs.music = clampf(value, 0.0, 1.0)
+	Prefs.save_prefs()
+	Sfx.apply_prefs()
+
+
+func _set_voice(value: float) -> void:
+	Prefs.voice = clampf(value, 0.0, 1.0)
+	Prefs.save_prefs()
+
+
+func _toggle_numbers() -> void:
+	Prefs.numbers = not Prefs.numbers
+	Prefs.save_prefs()
+	_show_menu()
+	_open_home_settings()
 
 
 func _open_home_settings() -> void:
@@ -954,17 +1087,42 @@ func _vscroll() -> ScrollContainer:
 	return scroll
 
 
+func _how_line(mark: String, caption: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var icon := UiSkin.label(mark, 22, Color("6b3a1e"))
+	icon.custom_minimum_size = Vector2(72, 42)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	var text := UiSkin.label(caption, 18, Color("2c2118"))
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text)
+	return row
+
+
 func _show_how() -> void:
 	screen = "how"
-	var box := _open_page("How to play")
+	var box := _open_page("?")
 	var scroll := _vscroll()
 	box.add_child(scroll)
-	var body := UiSkin.label(HOW_TO, 16, Color("2c2118"))
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(body)
-	scroll.resized.connect(_fit_scroll_label.bind(scroll, body))
+	body.add_child(_how_line("⌂", "Left gate"))
+	body.add_child(_how_line("☠", "Right gate"))
+	body.add_child(_how_line("WASD", "Move"))
+	body.add_child(_how_line("J  K", "Weapons"))
+	body.add_child(_how_line("1–6", "Call"))
+	body.add_child(_how_line("◆", "Super"))
+	body.add_child(_how_line("✦", "Value"))
+	body.add_child(_how_line("●", "Coins"))
+	body.add_child(_how_line("▶", "Play"))
+	body.add_child(_how_line("❚❚", "Pause"))
+	body.add_child(_how_line("↑", "Upgrade"))
+	body.add_child(_how_line("★", "Draw"))
+	body.add_child(_how_line("⚔", "Weapon"))
+	body.add_child(_how_line("☰", "Levels"))
 	var back := _menu_button("Back", Color("e6c36a"), _show_menu)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -1265,15 +1423,10 @@ func _accept_vip(typed: String, note: Label) -> bool:
 func _show_shop() -> void:
 	screen = "shop"
 	var box := _open_page("Shop")
-	var purse := UiSkin.label("◆  %d diamonds" % diamonds, 22, Color("1c140e"))
+	var purse := UiSkin.label("◆  %d" % diamonds, 22, Color("1c140e"))
 	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(purse)
-	var pay := UiSkin.label("A new level pays %d diamonds. Each skin is %d. Wear it from the home porch." % [ROAD_DIAMONDS, SKIN_COST], 16, Color("6b3a32"))
-	pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(pay)
 	var list := _page_list(box)
 	for id in _skin_ids():
 		var skin_id := str(id)
@@ -1448,10 +1601,6 @@ func _character_groups() -> Array:
 func _show_characters() -> void:
 	screen = "characters"
 	var box := _open_page("Characters")
-	var lead := UiSkin.label("Press a character to read them.", 16, Color("6b3a32"))
-	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(lead)
 	var list := _page_list(box)
 	for group in _character_groups():
 		var heading := UiSkin.label(str(group["name"]), 22, Color("1c140e"))
@@ -1560,7 +1709,7 @@ func _show_character() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 8)
 	scroll.add_child(column)
-	var level := UiSkin.label("Rank %d" % int(pack["rank"]), 18, Color("1c140e"))
+	var level := UiSkin.label("★  %d" % int(pack["rank"]), 18, Color("1c140e"))
 	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(level)
 	column.add_child(_stat_block("Blood  %d" % int(pack["hp"]), float(pack["hp"]) / float(peaks["hp"]), Color("c44536")))
@@ -2133,10 +2282,8 @@ func _show_levels() -> void:
 		var index := int(rules["index"])
 		var open := index <= unlocked
 		var text := "%d   %s" % [index, str(rules["name"])]
-		if open:
-			text += "\n" + str(rules["blurb"])
-		else:
-			text += "\nLocked"
+		if not open:
+			text = "%d   %s   🔒" % [index, str(rules["name"])]
 		var button := _menu_button(text, Color("f6c445") if open else Color("a9b8c9"), _pick_level.bind(index))
 		button.disabled = not open
 		if index == 1:
@@ -2145,7 +2292,7 @@ func _show_levels() -> void:
 			_solid_disabled(button, Color("a9b8c9"), Color("3e4a57"))
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.clip_text = false
-		button.custom_minimum_size = Vector2(0, 124)
+		button.custom_minimum_size = Vector2(0, 64)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_child(button)
 	var back := _menu_button("Back", Color("e6c36a"), _show_menu)
@@ -2507,13 +2654,14 @@ func _show_select() -> void:
 	title.add_theme_constant_override("outline_size", 6)
 	title.add_theme_color_override("font_outline_color", Color("7a4a16"))
 	box.add_child(title)
-	var choose := UiSkin.label("Choose 6" if _squad_need() == 6 else "Call who you have learned", 18, Color("3a2a22"))
+	var choose := UiSkin.label("%d" % _squad_need(), 18, Color("3a2a22"))
 	choose.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(choose)
-	var tip_line := _duel_terms_line() if picking_duel else "The sword holds the road. A lesson adds the soldier you just survived."
+	var tip_line := _duel_terms_line() if picking_duel else ""
 	var tip := UiSkin.label(tip_line, 15, Color("6b3a32"))
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD
+	tip.visible = tip_line != ""
 	box.add_child(tip)
 	var scroll := _vscroll()
 	box.add_child(scroll)
@@ -3548,16 +3696,11 @@ func _return_to_result() -> void:
 func _show_upgrade() -> void:
 	screen = "upgrade"
 	var box := _open_page("Upgrade")
-	var purse := UiSkin.label("Coins  %d" % coins, 22, Color("1c140e"))
+	var purse := UiSkin.label("●  %d" % coins, 22, Color("1c140e"))
 	purse.name = "UpgradeCoins"
 	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(purse)
-	var lead := UiSkin.label("Each fighter rank adds 5% blood and damage. Castle blood rises by 200 a time. Value rises by 0.1 each second. Rank 20 is the last. Skills you own rank the same way. Each rank row pays the coins below.", 15, Color("6b3a32"))
-	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(lead)
 	var scroll := _vscroll()
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
@@ -6336,7 +6479,7 @@ func _layout_check() -> void:
 	var invade_name := ""
 	if invade_b != null:
 		var invade_rect := invade_b.get_global_rect()
-		invade_name = invade_b.text
+		invade_name = str(invade_b.get_meta("en", invade_b.text))
 		invade_ok = invade_rect.position.x >= -1.0 and invade_rect.position.y >= -1.0 and invade_rect.end.x <= vp.x + 1.0 and invade_rect.end.y <= vp.y + 1.0 and invade_rect.size.x > 20.0 and invade_rect.size.y > 20.0
 		print("TITLE invasion=", invade_rect, " ok=", invade_ok, " name=", invade_name)
 	else:
@@ -6391,7 +6534,7 @@ func _layout_check() -> void:
 	var last_name := str(Levels.level(Levels.count()).get("name", ""))
 	for node in _collect_buttons(self):
 		var b: Button = node
-		if b.text == "Back":
+		if b.text == "Back" or b.text == "←" or str(b.get_meta("en", "")) == "Back":
 			continue
 		roads += 1
 		if b.text.find("First road") >= 0 and not b.disabled:
@@ -6693,10 +6836,10 @@ func _duel_button() -> Button:
 
 func _menu_button(text: String, color: Color, action: Callable, wide: float = 280.0, font_px: int = 22) -> Button:
 	var button := Button.new()
-	button.text = Tr.t(text)
+	button.text = "←" if text == "Back" else Tr.t(text)
 	button.set_meta("en", text)
 	if text == "Back":
-		button.custom_minimum_size = Vector2(maxf(wide, 240.0), 58.0)
+		button.custom_minimum_size = Vector2(maxf(wide, 88.0), 52.0)
 		UiSkin.apply_cloud(button)
 	else:
 		button.custom_minimum_size = Vector2(wide, 48)
@@ -6902,10 +7045,6 @@ func _show_weapon() -> void:
 	_ensure_armory()
 	screen = "weapon"
 	var box := _open_page("Weapon & loadout")
-	var lead := UiSkin.label("Choose your hero skin and equip two weapons. Each weapon gives one unique skill.", 16, Color("5c4636"))
-	lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(lead)
 	var split := HBoxContainer.new()
 	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -8471,6 +8610,74 @@ class Portrait:
 			"beat": 0,
 		})
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+class MarkButton:
+	extends Button
+
+	var mark: String = ""
+	var caption: String = ""
+
+	func _ready() -> void:
+		text = ""
+		focus_mode = Control.FOCUS_NONE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var ink := get_theme_color("font_color")
+		var mid := Vector2(size.x * 0.5, size.y * 0.38)
+		_glyph(mid, ink)
+		var font := ThemeDB.fallback_font
+		var shown := Tr.t(caption)
+		var wide := font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(font, Vector2((size.x - wide) * 0.5, size.y - 10.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+
+	func _glyph(mid: Vector2, ink: Color) -> void:
+		if mark == "map":
+			draw_rect(Rect2(mid + Vector2(-14, -12), Vector2(28, 22)), ink, false, 2.0)
+			draw_line(mid + Vector2(-6, -12), mid + Vector2(-6, 10), ink, 2.0)
+			draw_line(mid + Vector2(6, -12), mid + Vector2(6, 10), ink, 2.0)
+		elif mark == "flag":
+			draw_line(mid + Vector2(-10, -14), mid + Vector2(-10, 14), ink, 2.5)
+			draw_colored_polygon(PackedVector2Array([
+				mid + Vector2(-10, -14),
+				mid + Vector2(14, -6),
+				mid + Vector2(-10, 2),
+			]), ink)
+		elif mark == "bag":
+			draw_rect(Rect2(mid + Vector2(-12, -4), Vector2(24, 18)), ink, false, 2.0)
+			draw_arc(mid + Vector2(0, -4), 8.0, PI, TAU, 12, ink, 2.0)
+		elif mark == "sword":
+			draw_line(mid + Vector2(-10, 12), mid + Vector2(10, -12), ink, 3.0)
+			draw_line(mid + Vector2(-12, 4), mid + Vector2(-2, 10), ink, 2.5)
+		elif mark == "star":
+			draw_circle(mid, 8.0, ink)
+			draw_circle(mid, 3.5, Color("fff6c8"))
+		elif mark == "up":
+			draw_colored_polygon(PackedVector2Array([
+				mid + Vector2(0, -14),
+				mid + Vector2(12, 2),
+				mid + Vector2(5, 2),
+				mid + Vector2(5, 14),
+				mid + Vector2(-5, 14),
+				mid + Vector2(-5, 2),
+				mid + Vector2(-12, 2),
+			]), ink)
+		elif mark == "folk":
+			draw_circle(mid + Vector2(-8, -8), 5.0, ink)
+			draw_circle(mid + Vector2(8, -8), 5.0, ink)
+			draw_arc(mid + Vector2(-8, 8), 8.0, PI, TAU, 10, ink, 2.0)
+			draw_arc(mid + Vector2(8, 8), 8.0, PI, TAU, 10, ink, 2.0)
+		elif mark == "cup":
+			draw_rect(Rect2(mid + Vector2(-8, -8), Vector2(16, 12)), ink, false, 2.0)
+			draw_line(mid + Vector2(0, 4), mid + Vector2(0, 12), ink, 2.0)
+			draw_line(mid + Vector2(-8, 12), mid + Vector2(8, 12), ink, 2.0)
+		elif mark == "full":
+			draw_rect(Rect2(mid + Vector2(-12, -10), Vector2(24, 20)), ink, false, 2.0)
+			draw_line(mid + Vector2(-6, -4), mid + Vector2(-10, -8), ink, 2.0)
+			draw_line(mid + Vector2(6, 4), mid + Vector2(10, 8), ink, 2.0)
+		else:
+			draw_circle(mid, 8.0, ink)
 
 
 class GearButton:

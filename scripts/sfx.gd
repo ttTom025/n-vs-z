@@ -35,9 +35,14 @@ func _process(_delta: float) -> void:
 	var voice_on := _voice != null and _voice.playing
 	var shout_on := _shout != null and _shout.playing
 	if voice_on or shout_on:
-		_bed.volume_db = -22.0
+		_bed.volume_db = Prefs.music_db(-22.0)
 	else:
-		_bed.volume_db = _mood_db(_mood)
+		_bed.volume_db = Prefs.music_db(_mood_db(_mood))
+
+
+func apply_prefs() -> void:
+	if _bed != null and _mood != "":
+		_bed.volume_db = Prefs.music_db(_mood_db(_mood))
 
 
 func mood(place: String) -> void:
@@ -66,7 +71,7 @@ func _play_bed(id: String) -> void:
 		wave.loop_end = maxi(1, frames)
 		stream = wave
 	_bed.stream = stream
-	_bed.volume_db = _mood_db(id)
+	_bed.volume_db = Prefs.music_db(_mood_db(id))
 	_bed.play()
 
 
@@ -81,7 +86,7 @@ func narrate(line: String) -> void:
 		return
 	_voice.stream = stream
 	_voice.pitch_scale = 1.0
-	_voice.volume_db = -2.0
+	_voice.volume_db = Prefs.voice_db(-2.0)
 	_voice.play()
 	_voice_len = stream.get_length()
 
@@ -108,7 +113,7 @@ func speak(id: String) -> float:
 		loud = -8.0
 	elif id.begins_with("say_"):
 		loud = SHOUT_DB
-	_voice.volume_db = loud
+	_voice.volume_db = Prefs.voice_db(loud)
 	_voice.play()
 	_voice_len = stream.get_length()
 	return _voice_len
@@ -165,7 +170,7 @@ func _layer_shout(id: String) -> float:
 		_shout.stop()
 	_shout.stream = stream
 	_shout.pitch_scale = 1.0
-	_shout.volume_db = SHOUT_DB
+	_shout.volume_db = Prefs.voice_db(SHOUT_DB)
 	_shout.play()
 	return stream.get_length()
 
@@ -192,7 +197,7 @@ func play(id: String, pitch: float = 1.0, db: float = -2.0) -> void:
 		_index += 1
 	player.stream = stream
 	player.pitch_scale = pitch
-	player.volume_db = db
+	player.volume_db = Prefs.sfx_db(db)
 	player.play()
 
 

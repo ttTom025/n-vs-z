@@ -1649,6 +1649,14 @@ const EXTRA := {
 	"Press Back until you reach Home.": "按返回，直到回到首頁。",
 	"Press Back until you reach Home, then Play.": "按返回直到首頁，然後按開始。",
 	"Move with WASD or drag the field. Hold your gate, then break the right one.": "用 WASD 移動，或拖場地。守住你的城門，再打破右邊那座。",
+	"Levels": "關卡",
+	"Cast": "角色",
+	"Rank": "排名",
+	"Left gate": "左城門",
+	"Right gate": "右城門",
+	"Move": "移動",
+	"Call": "召喚",
+	"Super": "超能力",
 }
 
 const EXTRA_CN := {
@@ -1807,6 +1815,14 @@ const EXTRA_CN := {
 	"Press Back until you reach Home.": "按返回，直到回到首页。",
 	"Press Back until you reach Home, then Play.": "按返回直到首页，然后按开始。",
 	"Move with WASD or drag the field. Hold your gate, then break the right one.": "用 WASD 移动，或拖场地。守住你的城门，再打破右边那座。",
+	"Levels": "关卡",
+	"Cast": "角色",
+	"Rank": "排名",
+	"Left gate": "左城门",
+	"Right gate": "右城门",
+	"Move": "移动",
+	"Call": "召唤",
+	"Super": "超能力",
 }
 
 

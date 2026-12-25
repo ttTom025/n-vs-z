@@ -17,6 +17,7 @@ boot_splash/use_filter=true
 
 [autoload]
 
+Prefs="*res://scripts/prefs.gd"
 Sfx="*res://scripts/sfx.gd"
 Net="*res://scripts/net.gd"
 Cloud="*res://scripts/cloud.gd"

@@ -489,7 +489,7 @@ func _build_hud() -> void:
 	level_label = _plain("Level %d  ·  %s" % [level_no, str(rules["name"])], 18, Color("f3e6c8"))
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint = _plain("Press the field. The stick appears under that hand. Calls sit along the bottom. The two worn weapons are on the right.", 16, Color("f3e6c8"))
+	hint = _plain("WASD   ·   1–6   ·   J  K", 16, Color("f3e6c8"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	down_label = _plain("", 18, Color("ffb4a8"))
@@ -535,14 +535,14 @@ func _build_hud() -> void:
 	player_track.set_meta("bar", true)
 	if not duel:
 		pause_btn = Button.new()
-		pause_btn.text = Tr.t("Pause")
+		pause_btn.text = "❚❚"
 		pause_btn.set_meta("en", "Pause")
 		pause_btn.focus_mode = Control.FOCUS_NONE
 		UiSkin.apply(pause_btn, Color("f3e6c8"), 16)
 		pause_btn.pressed.connect(_toggle_pause)
 		note_board.add_child(pause_btn)
 		home_btn = Button.new()
-		home_btn.text = Tr.t("Home")
+		home_btn.text = "⌂"
 		home_btn.set_meta("en", "Home")
 		home_btn.focus_mode = Control.FOCUS_NONE
 		UiSkin.apply(home_btn, Color("e6c36a"), 16)
@@ -914,7 +914,7 @@ func _tick_shake(delta: float) -> void:
 			position = Vector2.ZERO
 		return
 	shake = maxf(0.0, shake - delta * 7.0)
-	var mag := shake * 8.0
+	var mag := shake * 8.0 * Prefs.shake
 	position = Vector2(sin(battle_time * 68.0) * mag, cos(battle_time * 53.0) * mag * 0.45)
 
 
@@ -1621,7 +1621,7 @@ func _coin_board_text() -> String:
 		var raw = host.get("coins")
 		if raw != null:
 			purse = int(raw)
-	var text := Tr.t("Coins  %d" % purse)
+	var text := "●  %d" % purse
 	if duel or host == null or not host.has_method("hold_hud"):
 		return text
 	var rate := str(host.hold_hud(level_no))
@@ -2321,6 +2321,8 @@ func _unit_id(unit) -> String:
 
 
 func float_text(at: Vector2, text: String, color: Color) -> void:
+	if not Prefs.numbers and _is_number_text(text):
+		return
 	texts_this_frame += 1
 	if texts_this_frame > 16 or fx == null:
 		return
@@ -2329,6 +2331,21 @@ func float_text(at: Vector2, text: String, color: Color) -> void:
 	node.z_index = 200
 	node.setup(text, color)
 	fx.add_child(node)
+
+
+func _is_number_text(text: String) -> bool:
+	var body := text.strip_edges()
+	if body.begins_with("+"):
+		body = body.substr(1)
+	if body == "":
+		return false
+	var i := 0
+	while i < body.length():
+		var ch := body.substr(i, 1)
+		if ch < "0" or ch > "9":
+			return false
+		i += 1
+	return true
 
 
 func poof(at: Vector2, tint: Color) -> void:
@@ -3649,11 +3666,11 @@ func _update_hud(delta: float) -> void:
 	var enemy_hp_text := ""
 	if enemy_gate != null:
 		enemy_ratio = float(enemy_gate.hp) / float(enemy_gate.max_hp)
-		enemy_hp_text = Tr.t("Cursed gate  %d" % int(round(enemy_gate.hp)))
-	var player_hp_text := Tr.t("Clan gate  %d" % int(round(player_gate.hp)))
+		enemy_hp_text = "☠  %d" % int(round(enemy_gate.hp))
+	var player_hp_text := "⌂  %d" % int(round(player_gate.hp))
 	if duel and enemy_gate != null:
-		player_hp_text = Tr.t("Left clan  %d" % int(round(player_gate.hp)))
-		enemy_hp_text = Tr.t("Right clan  %d" % int(round(enemy_gate.hp)))
+		player_hp_text = "⌂  %d" % int(round(player_gate.hp))
+		enemy_hp_text = "⌂  %d" % int(round(enemy_gate.hp))
 		var duel_title := Tr.t("1 vs 1")
 		if level_label != null and level_label.text != duel_title:
 			level_label.text = duel_title
@@ -3665,7 +3682,7 @@ func _update_hud(delta: float) -> void:
 	if hp_hot != _hud_hp_hot:
 		_hud_hp_hot = hp_hot
 		player_hp_label.add_theme_color_override("font_color", Color("ffb4a8") if hp_hot else Color("f3e6c8"))
-	var value_text := Tr.t("Value  %d    ·    %s" % [int(floor(player_value)), income_line(_shown_income())])
+	var value_text := "✦  %d    ·    %s" % [int(floor(player_value)), income_line(_shown_income())]
 	if value_label.text != value_text:
 		value_label.text = value_text
 	_paint_super()
@@ -3674,7 +3691,7 @@ func _update_hud(delta: float) -> void:
 		if coin_label.text != coin_text:
 			coin_label.text = coin_text
 	if level_label != null and not duel:
-		var level_text := Tr.t("Night road") if promo else Tr.t("Level %d  ·  %s" % [level_no, str(rules["name"])])
+		var level_text := Tr.t("Night road") if promo else "%d  ·  %s" % [level_no, Tr.t(str(rules["name"]))]
 		if level_label.text != level_text:
 			level_label.text = level_text
 		if _hud_level_size != 18:
