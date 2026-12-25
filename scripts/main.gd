@@ -20,6 +20,7 @@ const LessonScript = preload("res://scripts/lesson.gd")
 const START_ART: Texture2D = preload("res://art/start_gate.png")
 const HOME_ART: Texture2D = preload("res://art/home_gate.png")
 const HomeLobby = preload("res://scripts/home_lobby.gd")
+const SignMark = preload("res://scripts/sign_mark.gd")
 
 const SAVE_PATH := "user://progress.cfg"
 const GUEST_PATH := "user://guest.cfg"
@@ -757,18 +758,34 @@ func _show_menu() -> void:
 		account_row.add_theme_constant_override("separation", 8)
 		account_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(account_row)
-		var switch_btn := _home_button("⇄", Color("fff8ea"), _switch_account)
-		switch_btn.set_meta("en", "Switch account")
+		var switch_btn := _home_button("Switch account", Color("fff8ea"), _switch_account)
+		_stamp_sign(switch_btn, "swap", Color("1c140e"))
 		account_row.add_child(switch_btn)
 		if Cloud.signed_in and game_name.length() >= 2:
-			var profile_btn := _home_button("☺", Color("f3e6c8"), _show_own_profile)
-			profile_btn.set_meta("en", "Profile")
+			var profile_btn := _home_button("Profile", Color("f3e6c8"), _show_own_profile)
+			_stamp_sign(profile_btn, "face", Color("1c140e"))
 			account_row.add_child(profile_btn)
 	var nxt := _next_index()
 	if nxt >= 1:
 		var road: Dictionary = Levels.level(nxt)
-		var play_next := _home_button("▶  %d" % nxt, Color("c44536"), next_level)
+		var play_next := _home_button("%d" % nxt, Color("c44536"), next_level)
 		play_next.set_meta("en", "Next level · %s" % str(road["name"]))
+		_stamp_sign(play_next, "play", Color("f3e6c8"))
+		var play_mark := play_next.get_child(play_next.get_child_count() - 1) as Control
+		if play_mark != null:
+			play_mark.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+			play_mark.offset_left = 16.0
+			play_mark.offset_right = 52.0
+			play_mark.offset_top = -18.0
+			play_mark.offset_bottom = 18.0
+		play_next.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+		var next_num := UiSkin.label("%d" % nxt, 28, Color("f3e6c8"))
+		next_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		next_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		next_num.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		next_num.offset_left = 36.0
+		next_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		play_next.add_child(next_num)
 		play_next.custom_minimum_size = Vector2(0, 64)
 		play_next.add_theme_font_size_override("font_size", 28)
 		box.add_child(play_next)
@@ -800,7 +817,7 @@ func _show_menu() -> void:
 	if _wants_account_row():
 		grid.add_child(_mark_button("cup", "Rank", Color("e7c07a"), _show_rank))
 	else:
-		grid.add_child(_mark_button("full", "⛶", Color("f3e6c8"), _toggle_fullscreen))
+		grid.add_child(_mark_button("full", "", Color("f3e6c8"), _toggle_fullscreen))
 	var gear := GearButton.new()
 	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	gear.offset_left = -62.0
@@ -997,15 +1014,30 @@ func _settings_card() -> PanelContainer:
 	box.add_child(_feel_row("sound", Prefs.sfx, _set_sfx))
 	box.add_child(_feel_row("music", Prefs.music, _set_music))
 	box.add_child(_feel_row("voice", Prefs.voice, _set_voice))
-	var nums := _menu_button("123" if Prefs.numbers else "123̸", Color("f3e6c8"), _toggle_numbers, 0, 18)
+	var nums := _menu_button("123", Color("f3e6c8"), _toggle_numbers, 0, 18)
 	nums.custom_minimum_size = Vector2(0, 40)
 	nums.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not Prefs.numbers:
+		var slash := ColorRect.new()
+		slash.color = Color("6b3a32")
+		slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slash.set_anchors_preset(Control.PRESET_CENTER)
+		slash.offset_left = -18.0
+		slash.offset_right = 18.0
+		slash.offset_top = -2.0
+		slash.offset_bottom = 2.0
+		slash.rotation = -0.5
+		nums.add_child(slash)
 	box.add_child(nums)
 	box.add_child(_fullscreen_button())
-	box.add_child(_grouped_pair(
-		"⌘", Color("c4a574"), _show_code,
-		"?", Color("f3e6c8"), _show_how
-	))
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 8)
+	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(tools)
+	var code_btn := _home_button("Code", Color("c4a574"), _show_code)
+	_stamp_sign(code_btn, "code", Color("1c140e"))
+	tools.add_child(code_btn)
+	tools.add_child(_home_button("?", Color("f3e6c8"), _show_how))
 	return shell
 
 
@@ -1108,6 +1140,13 @@ func _how_line(mark: String, caption: String) -> HBoxContainer:
 		coin.custom_minimum_size = Vector2(72, 42)
 		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(coin)
+	elif mark in ["home", "skull", "value", "play", "pause", "up", "star", "sword", "list", "gem"]:
+		var sign := SignMark.new()
+		sign.kind = mark
+		sign.ink = Color("6b3a1e")
+		sign.custom_minimum_size = Vector2(72, 42)
+		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(sign)
 	else:
 		var icon := UiSkin.label(mark, 22, Color("6b3a1e"))
 		icon.custom_minimum_size = Vector2(72, 42)
@@ -1128,20 +1167,20 @@ func _show_how() -> void:
 	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
-	body.add_child(_how_line("⌂", "Left gate"))
-	body.add_child(_how_line("☠", "Right gate"))
+	body.add_child(_how_line("home", "Left gate"))
+	body.add_child(_how_line("skull", "Right gate"))
 	body.add_child(_how_line("WASD", "Move"))
 	body.add_child(_how_line("J  K", "Weapons"))
-	body.add_child(_how_line("1–6", "Call"))
-	body.add_child(_how_line("◆", "Super"))
-	body.add_child(_how_line("✦", "Value"))
+	body.add_child(_how_line("1-6", "Call"))
+	body.add_child(_how_line("gem", "Super"))
+	body.add_child(_how_line("value", "Value"))
 	body.add_child(_how_line("coin", "Coins"))
-	body.add_child(_how_line("▶", "Play"))
-	body.add_child(_how_line("❚❚", "Pause"))
-	body.add_child(_how_line("↑", "Upgrade"))
-	body.add_child(_how_line("★", "Draw"))
-	body.add_child(_how_line("⚔", "Weapon"))
-	body.add_child(_how_line("☰", "Levels"))
+	body.add_child(_how_line("play", "Play"))
+	body.add_child(_how_line("pause", "Pause"))
+	body.add_child(_how_line("up", "Upgrade"))
+	body.add_child(_how_line("star", "Draw"))
+	body.add_child(_how_line("sword", "Weapon"))
+	body.add_child(_how_line("list", "Levels"))
 	var back := _menu_button("Back", Color("e6c36a"), _show_menu)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(back)
@@ -1728,9 +1767,7 @@ func _show_character() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 8)
 	scroll.add_child(column)
-	var level := UiSkin.label("★  %d" % int(pack["rank"]), 18, Color("1c140e"))
-	level.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(level)
+	column.add_child(_sign_line("star", "%d" % int(pack["rank"]), 18, Color("1c140e")))
 	column.add_child(_stat_block("Blood  %d" % int(pack["hp"]), float(pack["hp"]) / float(peaks["hp"]), Color("c44536")))
 	column.add_child(_stat_block("Value  %d" % int(pack["cost"]), float(pack["cost"]) / float(peaks["cost"]), Color("e6b325")))
 	column.add_child(_stat_block("Damage  %d" % int(pack["damage"]), float(pack["damage"]) / float(peaks["damage"]), Color("e07a3d")))
@@ -2301,10 +2338,20 @@ func _show_levels() -> void:
 		var index := int(rules["index"])
 		var open := index <= unlocked
 		var text := "%d   %s" % [index, str(rules["name"])]
-		if not open:
-			text = "%d   %s   🔒" % [index, str(rules["name"])]
 		var button := _menu_button(text, Color("f6c445") if open else Color("a9b8c9"), _pick_level.bind(index))
 		button.disabled = not open
+		if not open:
+			var lock := SignMark.new()
+			lock.kind = "lock"
+			lock.ink = Color("3e4a57")
+			lock.custom_minimum_size = Vector2(28, 28)
+			lock.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+			lock.offset_left = -40.0
+			lock.offset_right = -12.0
+			lock.offset_top = -14.0
+			lock.offset_bottom = 14.0
+			lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.add_child(lock)
 		if index == 1:
 			button.set_meta("lesson", "level")
 		if not open:
@@ -6860,13 +6907,40 @@ func _duel_button() -> Button:
 	return button
 
 
+func _stamp_sign(button: Button, kind: String, ink: Color) -> void:
+	button.text = ""
+	var mark := SignMark.new()
+	mark.kind = kind
+	mark.ink = ink
+	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(mark)
+
+
+func _sign_line(kind: String, text: String, font_px: int, ink: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mark := SignMark.new()
+	mark.kind = kind
+	mark.ink = ink
+	mark.custom_minimum_size = Vector2(font_px + 6, font_px + 6)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(mark)
+	var label := UiSkin.label(text, font_px, ink)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(label)
+	return row
+
+
 func _menu_button(text: String, color: Color, action: Callable, wide: float = 280.0, font_px: int = 22) -> Button:
 	var button := Button.new()
-	button.text = "←" if text == "Back" else Tr.t(text)
+	button.text = "" if text == "Back" else Tr.t(text)
 	button.set_meta("en", text)
 	if text == "Back":
 		button.custom_minimum_size = Vector2(maxf(wide, 88.0), 52.0)
 		UiSkin.apply_cloud(button)
+		_stamp_sign(button, "back", Color("1c140e"))
 	else:
 		button.custom_minimum_size = Vector2(wide, 48)
 		var lum := color.r * 0.3 + color.g * 0.59 + color.b * 0.11

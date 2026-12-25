@@ -23,6 +23,7 @@ const FireArrowRain = preload("res://scripts/fire_arrow_rain.gd")
 const FloatScript = preload("res://scripts/float_text.gd")
 const PoofScript = preload("res://scripts/poof.gd")
 const FieldScript = preload("res://scripts/field_input.gd")
+const SignMark = preload("res://scripts/sign_mark.gd")
 const Invasion = preload("res://scripts/invasion.gd")
 const TouchLayout = preload("res://scripts/touch_layout.gd")
 const JoyScript = preload("res://scripts/joystick.gd")
@@ -154,6 +155,9 @@ var level_label: Label
 var note_board: Panel
 var player_hp_label: Label
 var enemy_hp_label: Label
+var player_gate_mark: Control
+var enemy_gate_mark: Control
+var value_mark: Control
 var player_bar_fill: ColorRect
 var enemy_bar_fill: ColorRect
 var sword_btn: Button
@@ -505,6 +509,14 @@ func _build_hud() -> void:
 	note_board.add_child(player_hp_label)
 	note_board.add_child(enemy_hp_label)
 	note_board.add_child(value_label)
+	player_gate_mark = _gate_mark("home")
+	enemy_gate_mark = _gate_mark("skull")
+	value_mark = _gate_mark("value")
+	note_board.add_child(player_gate_mark)
+	note_board.add_child(enemy_gate_mark)
+	note_board.add_child(value_mark)
+	if invasion:
+		enemy_gate_mark.visible = false
 	note_board.add_child(coin_label)
 	note_board.add_child(level_label)
 	note_board.add_child(down_label)
@@ -535,19 +547,21 @@ func _build_hud() -> void:
 	player_track.set_meta("bar", true)
 	if not duel:
 		pause_btn = Button.new()
-		pause_btn.text = "❚❚"
+		pause_btn.text = ""
 		pause_btn.set_meta("en", "Pause")
 		pause_btn.focus_mode = Control.FOCUS_NONE
 		UiSkin.apply(pause_btn, Color("f3e6c8"), 16)
 		pause_btn.pressed.connect(_toggle_pause)
 		note_board.add_child(pause_btn)
+		_stamp_sign(pause_btn, "pause", Color("1c140e"))
 		home_btn = Button.new()
-		home_btn.text = "⌂"
+		home_btn.text = ""
 		home_btn.set_meta("en", "Home")
 		home_btn.focus_mode = Control.FOCUS_NONE
 		UiSkin.apply(home_btn, Color("e6c36a"), 16)
 		home_btn.pressed.connect(_go_home)
 		note_board.add_child(home_btn)
+		_stamp_sign(home_btn, "home", Color("1c140e"))
 	sword_btn = Button.new()
 	shoot_btn = Button.new()
 	sword_btn.clip_text = true
@@ -750,6 +764,26 @@ func _press_slot(index: int) -> void:
 	summon_player(str(loadout[index]))
 
 
+func _gate_mark(kind: String) -> Control:
+	var mark := SignMark.new()
+	mark.kind = kind
+	mark.ink = Color("f3e6c8") if kind != "value" else Color("e6c36a")
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.custom_minimum_size = Vector2(22, 22)
+	mark.size = Vector2(22, 22)
+	return mark
+
+
+func _stamp_sign(button: Button, kind: String, ink: Color) -> void:
+	button.text = ""
+	var mark := SignMark.new()
+	mark.kind = kind
+	mark.ink = ink
+	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(mark)
+
+
 func _plain(text: String, size: int, color: Color) -> Label:
 	var node := UiSkin.label(text, size, color)
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -853,10 +887,16 @@ func _layout_hud() -> void:
 		note_board.position = Vector2(board_x, board_top)
 		note_board.size = Vector2(board_w, board_h)
 	var side_w := 210.0
-	player_hp_label.position = Vector2(14.0, 74.0)
+	player_hp_label.position = Vector2(36.0, 74.0)
 	player_hp_label.size = Vector2(side_w, 24)
 	enemy_hp_label.position = Vector2(board_w - side_w - 14.0, 74.0)
-	enemy_hp_label.size = Vector2(side_w, 24)
+	enemy_hp_label.size = Vector2(side_w - 22.0, 24)
+	if player_gate_mark != null:
+		player_gate_mark.position = Vector2(12.0, 74.0)
+		player_gate_mark.size = Vector2(22, 22)
+	if enemy_gate_mark != null:
+		enemy_gate_mark.position = Vector2(board_w - 34.0, 74.0)
+		enemy_gate_mark.size = Vector2(22, 22)
 	if player_track != null:
 		player_track.position = Vector2(14.0, 102.0)
 		enemy_track.position = Vector2(board_w - 234.0, 102.0)
@@ -869,6 +909,9 @@ func _layout_hud() -> void:
 		coin_label.size = Vector2(mid_w, 22)
 	value_label.position = Vector2(mid_x, 56.0)
 	value_label.size = Vector2(mid_w, 24)
+	if value_mark != null:
+		value_mark.position = Vector2(mid_x + 4.0, 56.0)
+		value_mark.size = Vector2(22, 22)
 	value_label.add_theme_font_size_override("font_size", 20)
 	if super_label != null:
 		super_label.position = Vector2(mid_x + 112.0, 82.0)
@@ -2880,7 +2923,7 @@ func _present_invasion(defender_side: int) -> void:
 		if before >= 0:
 			verdict_lines.append("Invasion %d" % before)
 	elif scored >= 0 and before >= 0:
-		verdict_title = "Score %d → %d" % [before, scored]
+		verdict_title = Tr.t("Score %d → %d" % [before, scored]).replace("→", ">")
 		var shifted := scored - before
 		if shifted > 0:
 			verdict_lines.append("Gained %d" % shifted)
@@ -3666,11 +3709,11 @@ func _update_hud(delta: float) -> void:
 	var enemy_hp_text := ""
 	if enemy_gate != null:
 		enemy_ratio = float(enemy_gate.hp) / float(enemy_gate.max_hp)
-		enemy_hp_text = "☠  %d" % int(round(enemy_gate.hp))
-	var player_hp_text := "⌂  %d" % int(round(player_gate.hp))
+		enemy_hp_text = "%d" % int(round(enemy_gate.hp))
+	var player_hp_text := "%d" % int(round(player_gate.hp))
 	if duel and enemy_gate != null:
-		player_hp_text = "⌂  %d" % int(round(player_gate.hp))
-		enemy_hp_text = "⌂  %d" % int(round(enemy_gate.hp))
+		player_hp_text = "%d" % int(round(player_gate.hp))
+		enemy_hp_text = "%d" % int(round(enemy_gate.hp))
 		var duel_title := Tr.t("1 vs 1")
 		if level_label != null and level_label.text != duel_title:
 			level_label.text = duel_title
@@ -3682,7 +3725,7 @@ func _update_hud(delta: float) -> void:
 	if hp_hot != _hud_hp_hot:
 		_hud_hp_hot = hp_hot
 		player_hp_label.add_theme_color_override("font_color", Color("ffb4a8") if hp_hot else Color("f3e6c8"))
-	var value_text := "✦  %d    ·    %s" % [int(floor(player_value)), income_line(_shown_income())]
+	var value_text := "%d    ·    %s" % [int(floor(player_value)), income_line(_shown_income())]
 	if value_label.text != value_text:
 		value_label.text = value_text
 	_paint_super()
