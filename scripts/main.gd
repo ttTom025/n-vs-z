@@ -744,9 +744,7 @@ func _show_menu() -> void:
 	var purse := UiSkin.label("◆  %d" % diamonds, 26, Color("1c140e"))
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	purse_row.add_child(purse)
-	var coin_purse := UiSkin.label("●  %d" % coins, 26, Color("1c140e"))
-	coin_purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	purse_row.add_child(coin_purse)
+	purse_row.add_child(_coin_chip(coins, 26))
 	if _wants_account_row():
 		var account := UiSkin.label(_account_line(), 14, Color("6b3a1e"))
 		account.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -995,10 +993,10 @@ func _settings_card() -> PanelContainer:
 		))
 	else:
 		box.add_child(_home_button("Quit", Color("6b3a32"), func() -> void: get_tree().quit()))
-	box.add_child(_feel_row("≋", Prefs.shake, _set_shake))
-	box.add_child(_feel_row("♪", Prefs.sfx, _set_sfx))
-	box.add_child(_feel_row("♫", Prefs.music, _set_music))
-	box.add_child(_feel_row("◉", Prefs.voice, _set_voice))
+	box.add_child(_feel_row("shake", Prefs.shake, _set_shake))
+	box.add_child(_feel_row("sound", Prefs.sfx, _set_sfx))
+	box.add_child(_feel_row("music", Prefs.music, _set_music))
+	box.add_child(_feel_row("voice", Prefs.voice, _set_voice))
 	var nums := _menu_button("123" if Prefs.numbers else "123̸", Color("f3e6c8"), _toggle_numbers, 0, 18)
 	nums.custom_minimum_size = Vector2(0, 40)
 	nums.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1011,13 +1009,28 @@ func _settings_card() -> PanelContainer:
 	return shell
 
 
-func _feel_row(mark: String, value: float, action: Callable) -> HBoxContainer:
+func _coin_chip(amount: int, font_px: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mark := CoinMark.new()
+	mark.custom_minimum_size = Vector2(font_px, font_px)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(mark)
+	var text := UiSkin.label("%d" % amount, font_px, Color("1c140e"))
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text)
+	return row
+
+
+func _feel_row(kind: String, value: float, action: Callable) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var icon := UiSkin.label(mark, 22, Color("6b3a1e"))
+	var icon := FeelIcon.new()
+	icon.kind = kind
 	icon.custom_minimum_size = Vector2(36, 28)
-	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
 	var slider := HSlider.new()
@@ -1090,10 +1103,16 @@ func _vscroll() -> ScrollContainer:
 func _how_line(mark: String, caption: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	var icon := UiSkin.label(mark, 22, Color("6b3a1e"))
-	icon.custom_minimum_size = Vector2(72, 42)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(icon)
+	if mark == "coin":
+		var coin := CoinMark.new()
+		coin.custom_minimum_size = Vector2(72, 42)
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(coin)
+	else:
+		var icon := UiSkin.label(mark, 22, Color("6b3a1e"))
+		icon.custom_minimum_size = Vector2(72, 42)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
 	var text := UiSkin.label(caption, 18, Color("2c2118"))
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(text)
@@ -1116,7 +1135,7 @@ func _show_how() -> void:
 	body.add_child(_how_line("1–6", "Call"))
 	body.add_child(_how_line("◆", "Super"))
 	body.add_child(_how_line("✦", "Value"))
-	body.add_child(_how_line("●", "Coins"))
+	body.add_child(_how_line("coin", "Coins"))
 	body.add_child(_how_line("▶", "Play"))
 	body.add_child(_how_line("❚❚", "Pause"))
 	body.add_child(_how_line("↑", "Upgrade"))
@@ -3696,11 +3715,18 @@ func _return_to_result() -> void:
 func _show_upgrade() -> void:
 	screen = "upgrade"
 	var box := _open_page("Upgrade")
-	var purse := UiSkin.label("●  %d" % coins, 22, Color("1c140e"))
+	var purse_row := HBoxContainer.new()
+	purse_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	purse_row.add_theme_constant_override("separation", 6)
+	var coin_mark := CoinMark.new()
+	coin_mark.custom_minimum_size = Vector2(22, 22)
+	coin_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	purse_row.add_child(coin_mark)
+	var purse := UiSkin.label("%d" % coins, 22, Color("1c140e"))
 	purse.name = "UpgradeCoins"
-	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(purse)
+	purse_row.add_child(purse)
+	box.add_child(purse_row)
 	var scroll := _vscroll()
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
@@ -3799,7 +3825,7 @@ func _paint_upgrade_page() -> bool:
 	var list := find_child("UpgradeList", true, false) as VBoxContainer
 	if purse == null or list == null or list.get_node_or_null("UpgradeReset") == null:
 		return false
-	purse.text = Tr.t("Coins  %d" % coins)
+	purse.text = "%d" % coins
 	for child in list.get_children():
 		if child is HBoxContainer and str(child.name) != "UpgradeReset":
 			_paint_upgrade_row(child)
@@ -8610,6 +8636,57 @@ class Portrait:
 			"beat": 0,
 		})
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+class CoinMark:
+	extends Control
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var center := size * 0.5
+		var radius := minf(size.x, size.y) * 0.38
+		draw_circle(center, radius, Color("e6b325"))
+		draw_arc(center, radius, 0.0, TAU, 16, Color("8a5a12"), 2.0, true)
+
+
+class FeelIcon:
+	extends Control
+
+	var kind: String = "sound"
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var ink := Color("6b3a1e")
+		var mid := size * 0.5
+		if kind == "shake":
+			draw_line(mid + Vector2(-12, -6), mid + Vector2(-4, 6), ink, 2.0)
+			draw_line(mid + Vector2(-4, 6), mid + Vector2(4, -6), ink, 2.0)
+			draw_line(mid + Vector2(4, -6), mid + Vector2(12, 6), ink, 2.0)
+		elif kind == "music":
+			draw_circle(mid + Vector2(-6, 6), 4.0, ink)
+			draw_circle(mid + Vector2(8, 3), 4.0, ink)
+			draw_line(mid + Vector2(-2, 6), mid + Vector2(-2, -10), ink, 2.0)
+			draw_line(mid + Vector2(12, 3), mid + Vector2(12, -12), ink, 2.0)
+			draw_line(mid + Vector2(-2, -10), mid + Vector2(12, -12), ink, 2.0)
+		elif kind == "voice":
+			draw_circle(mid + Vector2(0, -4), 6.0, ink)
+			draw_arc(mid + Vector2(0, 8), 8.0, PI, TAU, 10, ink, 2.0)
+		else:
+			draw_colored_polygon(PackedVector2Array([
+				mid + Vector2(-10, -4),
+				mid + Vector2(-4, -4),
+				mid + Vector2(4, -10),
+				mid + Vector2(4, 10),
+				mid + Vector2(-4, 4),
+				mid + Vector2(-10, 4),
+			]), ink)
+			draw_arc(mid + Vector2(6, 0), 6.0, -0.8, 0.8, 8, ink, 2.0)
 
 
 class MarkButton:

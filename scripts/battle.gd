@@ -1621,7 +1621,7 @@ func _coin_board_text() -> String:
 		var raw = host.get("coins")
 		if raw != null:
 			purse = int(raw)
-	var text := "●  %d" % purse
+	var text := "%d" % purse
 	if duel or host == null or not host.has_method("hold_hud"):
 		return text
 	var rate := str(host.hold_hud(level_no))
