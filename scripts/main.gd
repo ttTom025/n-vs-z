@@ -817,13 +817,13 @@ func _show_menu() -> void:
 	if _wants_account_row():
 		grid.add_child(_mark_button("cup", "Rank", Color("e7c07a"), _show_rank))
 	else:
-		grid.add_child(_mark_button("full", "", Color("f3e6c8"), _toggle_fullscreen))
+		grid.add_child(_mark_button("full", "Full screen", Color("f3e6c8"), _toggle_fullscreen))
 	var gear := GearButton.new()
 	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	gear.offset_left = -62.0
-	gear.offset_top = 8.0
-	gear.offset_right = -12.0
-	gear.offset_bottom = 58.0
+	gear.offset_left = -76.0
+	gear.offset_top = 16.0
+	gear.offset_right = -26.0
+	gear.offset_bottom = 66.0
 	gear.z_index = 50
 	root.add_child(gear)
 	var settings := _settings_card()
@@ -8776,12 +8776,16 @@ class MarkButton:
 
 	func _draw() -> void:
 		var ink := get_theme_color("font_color")
-		var mid := Vector2(size.x * 0.5, size.y * 0.38)
-		_glyph(mid, ink)
+		var mid := Vector2(size.x * 0.5, size.y * 0.40)
+		draw_circle(mid, 34.0, Color(1.0, 0.98, 0.92, 0.20))
+		draw_arc(mid, 34.0, 0.0, TAU, 40, Color(1.0, 0.98, 0.92, 0.35), 2.0, true)
+		draw_set_transform(mid, 0.0, Vector2(1.55, 1.55))
+		_glyph(Vector2.ZERO, ink)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var font := ThemeDB.fallback_font
 		var shown := Tr.t(caption)
-		var wide := font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		draw_string(font, Vector2((size.x - wide) * 0.5, size.y - 10.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+		var wide := font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		draw_string(font, Vector2((size.x - wide) * 0.5, size.y - 14.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
 
 	func _glyph(mid: Vector2, ink: Color) -> void:
 		if mark == "map":

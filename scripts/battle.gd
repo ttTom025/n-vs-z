@@ -792,10 +792,10 @@ func _plain(text: String, size: int, color: Color) -> Label:
 
 func _bar_track() -> ColorRect:
 	var track := ColorRect.new()
-	track.color = Color(0, 0, 0, 0.55)
+	track.color = Color(0, 0, 0, 0.65)
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.custom_minimum_size = Vector2(220, 10)
-	track.size = Vector2(220, 10)
+	track.custom_minimum_size = Vector2(220, 15)
+	track.size = Vector2(220, 15)
 	return track
 
 
@@ -803,7 +803,7 @@ func _bar_fill(color: Color) -> ColorRect:
 	var fill := ColorRect.new()
 	fill.color = color
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.size = Vector2(220, 10)
+	fill.size = Vector2(220, 15)
 	return fill
 
 
@@ -910,31 +910,32 @@ func _layout_hud() -> void:
 	value_label.position = Vector2(mid_x, 56.0)
 	value_label.size = Vector2(mid_w, 24)
 	if value_mark != null:
-		value_mark.position = Vector2(mid_x + 4.0, 56.0)
-		value_mark.size = Vector2(22, 22)
+		value_mark.visible = false
 	value_label.add_theme_font_size_override("font_size", 20)
+	var gem_left := board_w * 0.5 - 51.0
 	if super_label != null:
-		super_label.position = Vector2(mid_x + 112.0, 82.0)
-		super_label.size = Vector2(maxf(80.0, mid_w - 120.0), 24)
+		super_label.position = Vector2(gem_left + 108.0, 84.0)
+		super_label.size = Vector2(90.0, 24)
 		super_label.add_theme_font_size_override("font_size", 16)
 	var gem_n := 0
 	while gem_n < super_gems.size():
 		var gem_btn: Button = super_gems[gem_n]
-		gem_btn.position = Vector2(mid_x + float(gem_n) * 34.0, 80.0)
-		gem_btn.size = Vector2(30, 26)
+		gem_btn.position = Vector2(gem_left + float(gem_n) * 36.0, 82.0)
+		gem_btn.size = Vector2(32, 28)
 		gem_btn.custom_minimum_size = gem_btn.size
 		gem_btn.pivot_offset = gem_btn.size * 0.5
 		gem_n += 1
 	if super_banner != null:
-		super_banner.position = Vector2(mid_x + 108.0, 78.0)
+		super_banner.position = Vector2(gem_left - 196.0, 82.0)
 		super_banner.size = Vector2(180, 28)
+		super_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	down_label.position = Vector2(mid_x, 108.0)
 	down_label.size = Vector2(mid_w, 22)
 	var hint_y := board_top + board_h + 4.0
 	hint.position = Vector2(size.x * 0.5 - 300.0, hint_y)
 	hint.size = Vector2(600, 36)
 	hint.visible = hint_y + 32.0 < sky_bottom
-	var chrome := Vector2(136, 58)
+	var chrome := Vector2(92, 52)
 	if pause_btn != null:
 		pause_btn.size = chrome
 		pause_btn.custom_minimum_size = chrome
@@ -1533,7 +1534,7 @@ func _paint_slots() -> void:
 		var tint := Color.WHITE
 		if cd > 0.0:
 			shown = Tr.t("%s\n%.1fs" % [short_name, cd])
-			tint = Color(0.62, 0.62, 0.68)
+			tint = Color(0.80, 0.80, 0.86)
 		elif at_cap:
 			shown = Tr.t("%s\nFULL" % short_name)
 			tint = Color(0.85, 0.55, 0.45)
@@ -3725,7 +3726,7 @@ func _update_hud(delta: float) -> void:
 	if hp_hot != _hud_hp_hot:
 		_hud_hp_hot = hp_hot
 		player_hp_label.add_theme_color_override("font_color", Color("ffb4a8") if hp_hot else Color("f3e6c8"))
-	var value_text := "%d    ·    %s" % [int(floor(player_value)), income_line(_shown_income())]
+	var value_text := "◆ %d    ·    %s" % [int(floor(player_value)), income_line(_shown_income())]
 	if value_label.text != value_text:
 		value_label.text = value_text
 	_paint_super()
@@ -4345,7 +4346,7 @@ func _weapon_caption(index: int) -> String:
 	var key := "J" if index == 0 else "K"
 	var id := str(_gear_at(index).get("id", ""))
 	if id == "":
-		return key
+		return key + "\n" + Tr.t("SWORD" if index == 0 else "SHOOT")
 	return key + "\n" + Tr.t(ArmoryScript.weapon_name(id))
 
 
@@ -4357,7 +4358,7 @@ func _show_weapon_buttons() -> void:
 	for index in 2:
 		var btn: Button = buttons[index]
 		var family := str(_gear_at(index).get("family", ""))
-		var ink := Color("6a6258")
+		var ink := Color("c44536") if index == 0 else Color("343e78")
 		if family == "sword":
 			ink = Color("c44536")
 		elif family == "bow":
