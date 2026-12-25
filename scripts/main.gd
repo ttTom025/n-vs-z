@@ -711,119 +711,121 @@ func _show_menu() -> void:
 	var lobby := HomeLobby.new()
 	lobby.set_cast(_lobby_cast())
 	root.add_child(lobby)
-	var shell := PanelContainer.new()
-	shell.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	shell.offset_left = -520.0
-	shell.offset_top = 12.0
-	shell.offset_right = -16.0
-	shell.offset_bottom = 708.0
-	shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shell.add_theme_stylebox_override("panel", UiSkin.wood_frame())
-	root.add_child(shell)
-	var sheet := PanelContainer.new()
-	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sheet.add_theme_stylebox_override("panel", UiSkin.parchment())
-	shell.add_child(sheet)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sheet.add_child(box)
-	var title := UiSkin.label("N-vs-Z", 34, Color("6b3a1e"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Lobby layout, like a mobile game home screen: the hero owns the
+	# middle, and every button lives around the edge of the screen.
+	var top_shade := ColorRect.new()
+	top_shade.color = Color(0.03, 0.05, 0.13, 0.42)
+	top_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(top_shade, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 78.0)
+	root.add_child(top_shade)
+	var bottom_bar := PanelContainer.new()
+	bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom_bar.add_theme_stylebox_override("panel", _lobby_bar_style())
+	_place(bottom_bar, 0.0, 1.0, 1.0, 1.0, 0.0, -96.0, 0.0, 0.0)
+	root.add_child(bottom_bar)
+	var title := UiSkin.label("N-vs-Z", 36, Color("f6c445"))
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(title)
-	box.add_child(_lang_row())
-	var purse_row := HBoxContainer.new()
-	purse_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	purse_row.add_theme_constant_override("separation", 18)
-	purse_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_child(purse_row)
-	var purse := UiSkin.label("◆  %d" % diamonds, 26, Color("1c140e"))
-	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	purse_row.add_child(purse)
-	purse_row.add_child(_coin_chip(coins, 26))
+	_place(title, 0.0, 0.0, 0.0, 0.0, 20.0, 8.0, 260.0, 56.0)
+	root.add_child(title)
 	if _wants_account_row():
-		var account := UiSkin.label(_account_line(), 14, Color("6b3a1e"))
-		account.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		account.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var account := UiSkin.label(_account_line(), 13, Color("f3e6c8"))
 		account.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		account.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		account.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		box.add_child(account)
-		var account_row := HBoxContainer.new()
-		account_row.add_theme_constant_override("separation", 8)
-		account_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		box.add_child(account_row)
+		account.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_place(account, 0.0, 0.0, 0.0, 0.0, 22.0, 52.0, 440.0, 76.0)
+		root.add_child(account)
+	var lang := _lang_row()
+	_place(lang, 0.5, 0.0, 0.5, 0.0, -150.0, 16.0, 90.0, 52.0)
+	root.add_child(lang)
+	var purse := UiSkin.label("◆ %d      ● %d" % [diamonds, coins], 24, Color("fff3d6"))
+	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(purse, 1.0, 0.0, 1.0, 0.0, -430.0, 16.0, -84.0, 56.0)
+	root.add_child(purse)
+	# Left rail: ways to fight.
+	var left_rail := VBoxContainer.new()
+	left_rail.add_theme_constant_override("separation", 10)
+	_place(left_rail, 0.0, 0.0, 0.0, 0.0, 16.0, 132.0, 184.0, 470.0)
+	root.add_child(left_rail)
+	left_rail.add_child(_lobby_tile("map", "Levels", Color("e6c36a"), _show_levels))
+	left_rail.add_child(_lobby_tile("flag", "Invasion", Color("8d3a4a"), _show_invasion))
+	var duel := _duel_mark()
+	duel.custom_minimum_size = Vector2(168, 76)
+	left_rail.add_child(duel)
+	if _wants_account_row():
+		left_rail.add_child(_lobby_tile("cup", "Rank", Color("e7c07a"), _show_rank))
+	else:
+		left_rail.add_child(_lobby_tile("full", "Full screen", Color("f3e6c8"), _toggle_fullscreen))
+	# Right stack: shop and growth, floating over the art.
+	var right_stack := VBoxContainer.new()
+	right_stack.add_theme_constant_override("separation", 10)
+	_place(right_stack, 1.0, 0.0, 1.0, 0.0, -220.0, 108.0, -16.0, 430.0)
+	root.add_child(right_stack)
+	var shop_btn := _lobby_tile("bag", "Shop", Color("7ec8b3"), _show_shop)
+	shop_btn.custom_minimum_size = Vector2(204, 64)
+	right_stack.add_child(shop_btn)
+	var draw_btn := _lobby_tile("star", "Draw", Color("7a4a9a"), _show_draw)
+	draw_btn.set_meta("lesson", "draw")
+	draw_btn.custom_minimum_size = Vector2(204, 64)
+	right_stack.add_child(draw_btn)
+	var up_btn := _lobby_tile("up", "Upgrade", Color("e6c36a"), _show_upgrade)
+	up_btn.set_meta("lesson", "upgrade")
+	up_btn.custom_minimum_size = Vector2(204, 64)
+	right_stack.add_child(up_btn)
+	if _wants_account_row():
 		var switch_btn := _home_button("Switch account", Color("fff8ea"), _switch_account)
 		_stamp_sign(switch_btn, "swap", Color("1c140e"))
-		account_row.add_child(switch_btn)
+		switch_btn.custom_minimum_size = Vector2(204, 44)
+		right_stack.add_child(switch_btn)
 		if Cloud.signed_in and game_name.length() >= 2:
 			var profile_btn := _home_button("Profile", Color("f3e6c8"), _show_own_profile)
 			_stamp_sign(profile_btn, "face", Color("1c140e"))
-			account_row.add_child(profile_btn)
+			profile_btn.custom_minimum_size = Vector2(204, 44)
+			right_stack.add_child(profile_btn)
+	# Bottom bar: your team, then the big gold play button.
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 12)
+	_place(bottom_row, 0.0, 1.0, 0.0, 1.0, 16.0, -88.0, 560.0, -8.0)
+	root.add_child(bottom_row)
+	bottom_row.add_child(_lobby_tile("folk", "Cast", Color("1e3f8f"), _show_characters))
+	bottom_row.add_child(_lobby_tile("sword", "Weapon", Color("e07a3d"), _show_weapon))
 	var nxt := _next_index()
+	var play: Button
 	if nxt >= 1:
 		var road: Dictionary = Levels.level(nxt)
-		var play_next := _home_button("%d" % nxt, Color("c44536"), next_level)
-		play_next.set_meta("en", "Next level · %s" % str(road["name"]))
-		_stamp_sign(play_next, "play", Color("f3e6c8"))
-		var play_mark := play_next.get_child(play_next.get_child_count() - 1) as Control
+		play = _home_button("%d" % nxt, Color("f6c445"), next_level)
+		play.set_meta("en", "Next level · %s" % str(road["name"]))
+		_stamp_sign(play, "play", Color("5c3b12"))
+		var play_mark := play.get_child(play.get_child_count() - 1) as Control
 		if play_mark != null:
 			play_mark.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-			play_mark.offset_left = 16.0
-			play_mark.offset_right = 52.0
-			play_mark.offset_top = -18.0
-			play_mark.offset_bottom = 18.0
-		play_next.add_theme_color_override("font_color", Color(0, 0, 0, 0))
-		var next_num := UiSkin.label("%d" % nxt, 28, Color("f3e6c8"))
-		next_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		next_num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		next_num.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		next_num.offset_left = 36.0
-		next_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		play_next.add_child(next_num)
-		play_next.custom_minimum_size = Vector2(0, 64)
-		play_next.add_theme_font_size_override("font_size", 28)
-		box.add_child(play_next)
+			play_mark.offset_left = 22.0
+			play_mark.offset_right = 66.0
+			play_mark.offset_top = -22.0
+			play_mark.offset_bottom = 22.0
+		play.add_theme_color_override("font_color", Color(0, 0, 0, 0))
+		var next_label := UiSkin.label("%s · %d" % [Tr.t("Next level"), nxt], 30, Color("5c3b12"))
+		next_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		next_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		next_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		next_label.offset_left = 48.0
+		next_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		play.add_child(next_label)
 	else:
-		var play := _home_button("Play", Color("c44536"), _show_levels)
+		play = _home_button("Play", Color("f6c445"), _show_levels)
 		play.set_meta("lesson", "play")
-		play.custom_minimum_size = Vector2(0, 64)
-		play.add_theme_font_size_override("font_size", 28)
-		box.add_child(play)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	box.add_child(grid)
-	grid.add_child(_mark_button("map", "Levels", Color("e6c36a"), _show_levels))
-	grid.add_child(_mark_button("flag", "Invasion", Color("8d3a4a"), _show_invasion))
-	grid.add_child(_duel_mark())
-	grid.add_child(_mark_button("bag", "Shop", Color("7ec8b3"), _show_shop))
-	grid.add_child(_mark_button("sword", "Weapon", Color("e07a3d"), _show_weapon))
-	var draw_btn := _mark_button("star", "Draw", Color("7a4a9a"), _show_draw)
-	draw_btn.set_meta("lesson", "draw")
-	grid.add_child(draw_btn)
-	var up_btn := _mark_button("up", "Upgrade", Color("e6c36a"), _show_upgrade)
-	up_btn.set_meta("lesson", "upgrade")
-	grid.add_child(up_btn)
-	grid.add_child(_mark_button("folk", "Cast", Color("1e3f8f"), _show_characters))
-	if _wants_account_row():
-		grid.add_child(_mark_button("cup", "Rank", Color("e7c07a"), _show_rank))
-	else:
-		grid.add_child(_mark_button("full", "Full screen", Color("f3e6c8"), _toggle_fullscreen))
+		play.add_theme_font_size_override("font_size", 32)
+		play.add_theme_color_override("font_color", Color("5c3b12"))
+		play.add_theme_color_override("font_hover_color", Color("5c3b12"))
+		play.add_theme_color_override("font_pressed_color", Color("5c3b12"))
+	play.custom_minimum_size = Vector2(330, 92)
+	_place(play, 1.0, 1.0, 1.0, 1.0, -356.0, -116.0, -16.0, -16.0)
+	root.add_child(play)
 	var gear := GearButton.new()
 	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	gear.offset_left = -76.0
-	gear.offset_top = 16.0
-	gear.offset_right = -26.0
-	gear.offset_bottom = 66.0
+	gear.offset_left = -68.0
+	gear.offset_top = 12.0
+	gear.offset_right = -16.0
+	gear.offset_bottom = 64.0
 	gear.z_index = 50
 	root.add_child(gear)
 	var settings := _settings_card()
@@ -836,6 +838,37 @@ func _show_menu() -> void:
 		Sfx.play("click", 1.0, -6.0)
 	)
 	_begin_duel_gift(root)
+
+
+func _place(node: Control, anchor_l: float, anchor_t: float, anchor_r: float, anchor_b: float, off_l: float, off_t: float, off_r: float, off_b: float) -> void:
+	node.anchor_left = anchor_l
+	node.anchor_top = anchor_t
+	node.anchor_right = anchor_r
+	node.anchor_bottom = anchor_b
+	node.offset_left = off_l
+	node.offset_top = off_t
+	node.offset_right = off_r
+	node.offset_bottom = off_b
+
+
+func _lobby_tile(mark: String, caption: String, color: Color, action: Callable) -> Button:
+	var button := _mark_button(mark, caption, color, action)
+	button.custom_minimum_size = Vector2(168, 76)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return button
+
+
+func _lobby_bar_style() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.04, 0.07, 0.18, 0.88)
+	box.border_color = Color("e6c36a")
+	box.border_width_top = 3
+	box.content_margin_left = 0
+	box.content_margin_top = 0
+	box.content_margin_right = 0
+	box.content_margin_bottom = 0
+	return box
 
 
 func _lang_row() -> HBoxContainer:

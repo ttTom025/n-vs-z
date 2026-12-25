@@ -17,9 +17,6 @@ static func panel(bg: Color, border: Color, radius: int = 14, width: int = 3) ->
 	box.content_margin_top = 8
 	box.content_margin_right = 12
 	box.content_margin_bottom = 8
-	box.shadow_color = Color(0.08, 0.04, 0.02, 0.30)
-	box.shadow_size = 6
-	box.shadow_offset = Vector2(0, 3)
 	return box
 
 
@@ -33,9 +30,6 @@ static func apply(btn: Button, bg: Color, font_px: int, ink: Color = Color("1c14
 	btn.add_theme_color_override("font_hover_color", ink)
 	btn.add_theme_color_override("font_pressed_color", ink)
 	btn.add_theme_color_override("font_disabled_color", Color(ink.r, ink.g, ink.b, 0.78))
-	var ink_lum := ink.r * 0.3 + ink.g * 0.59 + ink.b * 0.11
-	btn.add_theme_color_override("font_outline_color", Color(0.08, 0.05, 0.03, 0.55) if ink_lum > 0.62 else Color(1.0, 0.97, 0.90, 0.35))
-	btn.add_theme_constant_override("outline_size", 4)
 	btn.focus_mode = Control.FOCUS_NONE
 
 
@@ -122,7 +116,4 @@ static func label(text: String, size: int, color: Color) -> Label:
 	node.text = Tr.t(text)
 	node.add_theme_font_size_override("font_size", size)
 	node.add_theme_color_override("font_color", color)
-	node.add_theme_color_override("font_shadow_color", Color(0.08, 0.05, 0.03, 0.28))
-	node.add_theme_constant_override("shadow_offset_x", 1)
-	node.add_theme_constant_override("shadow_offset_y", 2)
 	return node

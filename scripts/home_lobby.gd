@@ -32,61 +32,55 @@ func set_cast(rows: Array) -> void:
 func _draw() -> void:
 	if size.x < 40.0 or size.y < 40.0 or cast.is_empty():
 		return
-	var stage_w := size.x * 0.58
-	var ground := size.y * 0.86
+	# Warm light on the left, cool shade on the right, like painted
+	# lobby key art. The hero stands still in the middle; only the
+	# sparkles drift, so the screen feels calm to look at.
+	draw_circle(Vector2(size.x * 0.30, size.y * 0.42), size.x * 0.34, Color(1.0, 0.72, 0.32, 0.10))
+	draw_circle(Vector2(size.x * 0.30, size.y * 0.42), size.x * 0.22, Color(1.0, 0.80, 0.42, 0.10))
+	draw_circle(Vector2(size.x * 0.86, size.y * 0.30), size.x * 0.26, Color(0.10, 0.35, 0.55, 0.12))
+	_draw_sparkles()
+	var ground := size.y * 0.90
+	_paint_hero(cast[0] as Dictionary, ground)
+	if cast.size() > 1:
+		_paint_mascot(cast[1] as Dictionary, ground)
+
+
+func _draw_sparkles() -> void:
 	var i := 0
-	while i < cast.size():
-		_paint_one(cast[i] as Dictionary, i, ground, stage_w)
+	while i < 26:
+		var seed_x := fmod(float(i) * 0.6180339887, 1.0)
+		var seed_y := fmod(float(i) * 0.3819660113 + 0.17, 1.0)
+		var drift := fmod(clock * 0.014 + seed_y, 1.0)
+		var pos := Vector2(size.x * (0.06 + seed_x * 0.88), size.y * (0.92 - drift * 0.78))
+		var twinkle := 0.35 + 0.65 * absf(sin(clock * 1.6 + float(i) * 1.7))
+		var radius := 1.6 + fmod(float(i) * 0.37, 2.2)
+		draw_circle(pos, radius, Color(1.0, 0.90, 0.62, 0.40 * twinkle))
 		i += 1
 
 
-func _paint_one(row: Dictionary, index: int, ground: float, stage_w: float) -> void:
+func _paint_hero(row: Dictionary, ground: float) -> void:
+	var kind := str(row.get("id", "hero"))
+	var sheet := bool(row.get("sheet", false))
+	var dress := str(row.get("dress", ""))
+	var bob := sin(clock * 1.35) * 2.5
+	var origin := Vector2(size.x * 0.43, ground - bob)
+	draw_set_transform(Vector2(origin.x, ground + 10.0), 0.0, Vector2(1.0, 0.28))
+	draw_circle(Vector2.ZERO, 150.0, Color(0.02, 0.02, 0.05, 0.38))
+	draw_set_transform(origin, 0.0, Vector2(7.0, 7.0))
+	var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
+	Painter.paint_local(self, look, {"phase": "model", "t": 0.0, "clock": clock, "beat": 0, "flash": 0.0})
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _paint_mascot(row: Dictionary, ground: float) -> void:
 	var kind := str(row.get("id", "sword"))
 	var sheet := bool(row.get("sheet", false))
 	var dress := str(row.get("dress", ""))
-	var featured := index == 0
-	var phase := "model"
-	var along := 0.0
-	var beat := 0
-	var face := 1.0
-	var travel := 0.0
-	if featured:
-		var cycle := fmod(clock, 5.2)
-		if cycle < 2.6:
-			phase = "model"
-			along = 0.0
-		elif cycle < 3.3:
-			phase = "march"
-			along = (cycle - 2.6) / 0.7
-		else:
-			phase = "act"
-			var act := (cycle - 3.3) / 1.9
-			beat = mini(3, int(act * 4.0))
-			along = clampf(act * 4.0 - float(beat), 0.0, 1.0)
-	else:
-		phase = "march"
-		along = fmod(clock * 0.85 + float(index) * 0.18, 1.0)
-		var span := maxf(48.0, stage_w * 0.10)
-		var raw := clock * 26.0 + float(index) * 48.0
-		var walk := fmod(raw, span)
-		if int(raw / span) % 2 == 1:
-			travel = span - walk
-			face = -1.0
-		else:
-			travel = walk
-	var base_x := stage_w * 0.40
-	if not featured:
-		base_x = 48.0 + float(index - 1) * (stage_w * 0.20)
-	var zoom := 4.8 if featured else 2.9
-	var foot := ground
-	if not featured:
-		foot = ground + 18.0
-	if kind == "horse":
-		zoom *= 0.86
-	var hop := sin(clock * 2.15 + float(index) * 0.7) * (3.2 if featured else 1.6)
-	var origin := Vector2(base_x + travel, foot - hop)
-	draw_circle(Vector2(origin.x, foot + 6.0), 42.0 if featured else 26.0, Color(0.02, 0.02, 0.04, 0.34))
-	draw_set_transform(origin, 0.0, Vector2(zoom * face, zoom))
+	var bob := sin(clock * 1.35 + 0.9) * 1.6
+	var origin := Vector2(size.x * 0.185, ground + 6.0 - bob)
+	draw_set_transform(Vector2(origin.x, ground + 14.0), 0.0, Vector2(1.0, 0.28))
+	draw_circle(Vector2.ZERO, 52.0, Color(0.02, 0.02, 0.05, 0.34))
+	draw_set_transform(origin, 0.0, Vector2(2.6, 2.6))
 	var look: Dictionary = Painter.look_as(kind, sheet, false, dress)
-	Painter.paint_local(self, look, {"phase": phase, "t": along, "clock": clock + float(index) * 0.2, "beat": beat, "flash": 0.0})
+	Painter.paint_local(self, look, {"phase": "model", "t": 0.0, "clock": clock + 0.4, "beat": 0, "flash": 0.0})
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
