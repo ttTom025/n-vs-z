@@ -2,6 +2,7 @@ extends Control
 
 var cast: Array = []
 var clock: float = 0.0
+var back: Control = null
 
 
 func _ready() -> void:
@@ -19,7 +20,18 @@ func _process(delta: float) -> void:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		size = view
 	clock += delta
+	if back != null and is_instance_valid(back):
+		# Slow lobby idle motion: the painted hero gently zooms and
+		# drifts with the scene, so the picture feels alive.
+		back.pivot_offset = back.size * 0.5
+		var zoom := 1.035 + 0.025 * sin(clock * 0.45)
+		back.scale = Vector2(zoom, zoom)
+		back.position = Vector2(sin(clock * 0.30) * 10.0, cos(clock * 0.37) * 6.0)
 	queue_redraw()
+
+
+func set_back(node: Control) -> void:
+	back = node
 
 
 func set_cast(rows: Array) -> void:

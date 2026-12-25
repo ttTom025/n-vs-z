@@ -710,6 +710,7 @@ func _show_menu() -> void:
 	root.add_child(back)
 	var lobby := HomeLobby.new()
 	lobby.set_cast(_lobby_cast())
+	lobby.set_back(back)
 	root.add_child(lobby)
 	# Lobby layout, like a mobile game home screen: the hero owns the
 	# middle, and every button lives around the edge of the screen.
@@ -723,7 +724,7 @@ func _show_menu() -> void:
 	bottom_bar.add_theme_stylebox_override("panel", _lobby_bar_style())
 	_place(bottom_bar, 0.0, 1.0, 1.0, 1.0, 0.0, -96.0, 0.0, 0.0)
 	root.add_child(bottom_bar)
-	var title := UiSkin.label("N-vs-Z", 36, Color("f6c445"))
+	var title := UiSkin.label("N-vs-Z", 30, Color("f6c445"))
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(title, 0.0, 0.0, 0.0, 0.0, 20.0, 8.0, 260.0, 56.0)
 	root.add_child(title)
@@ -736,7 +737,7 @@ func _show_menu() -> void:
 	var lang := _lang_row()
 	_place(lang, 0.5, 0.0, 0.5, 0.0, -150.0, 16.0, 90.0, 52.0)
 	root.add_child(lang)
-	var purse := UiSkin.label("◆ %d      ● %d" % [diamonds, coins], 24, Color("fff3d6"))
+	var purse := UiSkin.label("◆ %d      ● %d" % [diamonds, coins], 20, Color("fff3d6"))
 	purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(purse, 1.0, 0.0, 1.0, 0.0, -430.0, 16.0, -84.0, 56.0)
@@ -744,12 +745,13 @@ func _show_menu() -> void:
 	# Left rail: ways to fight.
 	var left_rail := VBoxContainer.new()
 	left_rail.add_theme_constant_override("separation", 10)
-	_place(left_rail, 0.0, 0.0, 0.0, 0.0, 16.0, 132.0, 184.0, 470.0)
+	_place(left_rail, 0.0, 0.0, 0.0, 0.0, 14.0, 120.0, 154.0, 400.0)
 	root.add_child(left_rail)
 	left_rail.add_child(_lobby_tile("map", "Levels", Color("e6c36a"), _show_levels))
 	left_rail.add_child(_lobby_tile("flag", "Invasion", Color("8d3a4a"), _show_invasion))
 	var duel := _duel_mark()
-	duel.custom_minimum_size = Vector2(168, 76)
+	duel.custom_minimum_size = Vector2(140, 60)
+	duel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	left_rail.add_child(duel)
 	if _wants_account_row():
 		left_rail.add_child(_lobby_tile("cup", "Rank", Color("e7c07a"), _show_rank))
@@ -758,28 +760,28 @@ func _show_menu() -> void:
 	# Right stack: shop and growth, floating over the art.
 	var right_stack := VBoxContainer.new()
 	right_stack.add_theme_constant_override("separation", 10)
-	_place(right_stack, 1.0, 0.0, 1.0, 0.0, -220.0, 108.0, -16.0, 430.0)
+	_place(right_stack, 1.0, 0.0, 1.0, 0.0, -174.0, 100.0, -14.0, 380.0)
 	root.add_child(right_stack)
 	var shop_btn := _lobby_tile("bag", "Shop", Color("7ec8b3"), _show_shop)
-	shop_btn.custom_minimum_size = Vector2(204, 64)
+	shop_btn.custom_minimum_size = Vector2(160, 54)
 	right_stack.add_child(shop_btn)
 	var draw_btn := _lobby_tile("star", "Draw", Color("7a4a9a"), _show_draw)
 	draw_btn.set_meta("lesson", "draw")
-	draw_btn.custom_minimum_size = Vector2(204, 64)
+	draw_btn.custom_minimum_size = Vector2(160, 54)
 	right_stack.add_child(draw_btn)
 	var up_btn := _lobby_tile("up", "Upgrade", Color("e6c36a"), _show_upgrade)
 	up_btn.set_meta("lesson", "upgrade")
-	up_btn.custom_minimum_size = Vector2(204, 64)
+	up_btn.custom_minimum_size = Vector2(160, 54)
 	right_stack.add_child(up_btn)
 	if _wants_account_row():
 		var switch_btn := _home_button("Switch account", Color("fff8ea"), _switch_account)
 		_stamp_sign(switch_btn, "swap", Color("1c140e"))
-		switch_btn.custom_minimum_size = Vector2(204, 44)
+		switch_btn.custom_minimum_size = Vector2(160, 38)
 		right_stack.add_child(switch_btn)
 		if Cloud.signed_in and game_name.length() >= 2:
 			var profile_btn := _home_button("Profile", Color("f3e6c8"), _show_own_profile)
 			_stamp_sign(profile_btn, "face", Color("1c140e"))
-			profile_btn.custom_minimum_size = Vector2(204, 44)
+			profile_btn.custom_minimum_size = Vector2(160, 38)
 			right_stack.add_child(profile_btn)
 	# Bottom bar: your team, then the big gold play button.
 	var bottom_row := HBoxContainer.new()
@@ -817,8 +819,8 @@ func _show_menu() -> void:
 		play.add_theme_color_override("font_color", Color("5c3b12"))
 		play.add_theme_color_override("font_hover_color", Color("5c3b12"))
 		play.add_theme_color_override("font_pressed_color", Color("5c3b12"))
-	play.custom_minimum_size = Vector2(330, 92)
-	_place(play, 1.0, 1.0, 1.0, 1.0, -356.0, -116.0, -16.0, -16.0)
+	play.custom_minimum_size = Vector2(300, 82)
+	_place(play, 1.0, 1.0, 1.0, 1.0, -314.0, -98.0, -14.0, -14.0)
 	root.add_child(play)
 	var gear := GearButton.new()
 	gear.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -854,7 +856,7 @@ func _place(node: Control, anchor_l: float, anchor_t: float, anchor_r: float, an
 func _lobby_tile(mark: String, caption: String, color: Color, action: Callable) -> Button:
 	color.a = 0.88
 	var button := _mark_button(mark, caption, color, action)
-	button.custom_minimum_size = Vector2(168, 76)
+	button.custom_minimum_size = Vector2(140, 60)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return button
@@ -7957,13 +7959,13 @@ class LockButton:
 		if future:
 			var font := ThemeDB.fallback_font
 			var ink := Color("1c140e")
-			var cx := 48.0
+			var cx := 34.0
 			var cy := size.y * 0.5
-			draw_arc(Vector2(cx, cy - 18.0), 16.0, PI, TAU, 18, ink, 5.0, true)
-			draw_rect(Rect2(cx - 20.0, cy - 8.0, 40.0, 32.0), ink, true)
-			draw_circle(Vector2(cx, cy + 6.0), 3.6, Color("d9d0c3"))
-			draw_string(font, Vector2(86.0, cy - 4.0), Tr.t("1 vs 1"), HORIZONTAL_ALIGNMENT_LEFT, size.x - 104.0, 22, ink)
-			draw_string(font, Vector2(86.0, cy + 20.0), Tr.t("This will appear in the future."), HORIZONTAL_ALIGNMENT_LEFT, size.x - 104.0, 15, Color("5c4636"))
+			draw_arc(Vector2(cx, cy - 12.0), 11.0, PI, TAU, 18, ink, 4.0, true)
+			draw_rect(Rect2(cx - 14.0, cy - 5.0, 28.0, 22.0), ink, true)
+			draw_circle(Vector2(cx, cy + 5.0), 2.8, Color("d9d0c3"))
+			draw_string(font, Vector2(60.0, cy - 2.0), Tr.t("1 vs 1"), HORIZONTAL_ALIGNMENT_LEFT, size.x - 68.0, 18, ink)
+			draw_string(font, Vector2(60.0, cy + 16.0), Tr.t("This will appear in the future."), HORIZONTAL_ALIGNMENT_LEFT, size.x - 68.0, 12, Color("5c4636"))
 			return
 		if not locked:
 			return
@@ -8810,16 +8812,18 @@ class MarkButton:
 
 	func _draw() -> void:
 		var ink := get_theme_color("font_color")
-		var mid := Vector2(size.x * 0.5, size.y * 0.40)
-		draw_circle(mid, 34.0, Color(1.0, 0.98, 0.92, 0.20))
-		draw_arc(mid, 34.0, 0.0, TAU, 40, Color(1.0, 0.98, 0.92, 0.35), 2.0, true)
-		draw_set_transform(mid, 0.0, Vector2(1.55, 1.55))
+		var mid := Vector2(size.x * 0.5, size.y * 0.38)
+		var ring := minf(size.y * 0.30, 26.0)
+		draw_circle(mid, ring, Color(1.0, 0.98, 0.92, 0.20))
+		draw_arc(mid, ring, 0.0, TAU, 40, Color(1.0, 0.98, 0.92, 0.35), 2.0, true)
+		var glyph_scale := ring / 24.0
+		draw_set_transform(mid, 0.0, Vector2(glyph_scale, glyph_scale))
 		_glyph(Vector2.ZERO, ink)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var font := ThemeDB.fallback_font
 		var shown := Tr.t(caption)
-		var wide := font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		draw_string(font, Vector2((size.x - wide) * 0.5, size.y - 14.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, ink)
+		var wide := font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		draw_string(font, Vector2((size.x - wide) * 0.5, size.y - 9.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
 
 	func _glyph(mid: Vector2, ink: Color) -> void:
 		if mark == "map":
